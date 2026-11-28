@@ -5812,8 +5812,15 @@
       attributeFilter: ['title', 'aria-label', 'placeholder', 'label']
     });
     applyLanguage();
-    applyTheme(false);
-    initFirebase();
+languageObserver.observe(document.body, {
+  subtree: true,
+  childList: true,
+  characterData: true,
+  attributes: true,
+  attributeFilter: ['title', 'aria-label', 'placeholder', 'label']
+});
+applyTheme(false);
+initFirebase();
   </script>
 </body>
 </html>
