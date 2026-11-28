@@ -2100,11 +2100,12 @@
       if (!trimmed) return;
       if (node.parentElement?.closest('.strike-title, .whitespace-pre-line, .font-en, input, textarea, [data-preserve-text]')) return;
       const translated = translateText(trimmed);
-      if (translated !== trimmed) {
-        node.nodeValue = `${original.slice(0, original.indexOf(trimmed))}${translated}${original.slice(original.indexOf(trimmed) + trimmed.length)}`;
-      } else if (node.nodeValue !== original) {
-        node.nodeValue = original;
-      }
+     const nextValue = translated !== trimmed
+     ? `${original.slice(0, original.indexOf(trimmed))}${translated}${original.slice(original.indexOf(trimmed) + trimmed.length)}`
+     : original;
+   if (node.nodeValue !== nextValue) {
+     node.nodeValue = nextValue;
+   }
     }
 
     function translateElementAttributes(element) {
