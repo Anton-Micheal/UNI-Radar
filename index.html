@@ -138,6 +138,9 @@
     }
 
     .font-en { font-family: 'Space Grotesk', 'Cairo', sans-serif; }
+    .collapsed-rail-btn {
+      display: none;
+    }
 
     /* ==================== CORE NEO-BRUTALIST PRIMITIVES ==================== */
     .nb-card {
@@ -356,9 +359,6 @@
       }
 
       /* Vertical Slim Rail when collapsed on desktop */
-      .collapsed-rail-btn {
-        display: none;
-      }
       .is-collapsed .expanded-pane-content {
         display: none !important;
       }
@@ -1003,7 +1003,7 @@
               </button>
             </div>
 
-            <div class="flex items-center justify-end gap-1 shrink-0" role="group" aria-label="فلترة الموجز">
+            <div id="weeklyFilterBar" class="flex items-center justify-end gap-1 shrink-0" role="group" aria-label="فلترة الموجز">
               <button type="button" data-weekly-filter="all" aria-pressed="true"
                 class="nb-btn-sm px-2 py-1 rounded-lg text-[10px] font-black shrink-0 bg-[#FFD60A] nb-ink">الكل</button>
               <button type="button" data-weekly-filter="task" aria-pressed="false"
@@ -3980,10 +3980,12 @@
       const label = document.getElementById('weeklyToggleLabel');
       const badge = document.getElementById('weeklyCountBadge');
       const railBadge = document.getElementById('weeklyRailCount');
+      const filterBar = document.getElementById('weeklyFilterBar');
 
       // On mobile (<1024px) toggle body visibility; on desktop CSS collapses the whole rail cleanly
       const isDesktop = window.innerWidth >= 1024;
       body.classList.toggle('hidden', !isDesktop && state.weeklyCollapsed);
+      filterBar.classList.toggle('hidden', !isDesktop && state.weeklyCollapsed);
       label.textContent = state.weeklyCollapsed ? 'فرد ▾' : 'طيّ ▴';
 
       const pubItems = state.announcements
