@@ -58,14 +58,43 @@
     }
 
     html.dark {
-      --bg-page: #121216;
-      --bg-card: #1E1E24;
-      --bg-muted: #292932;
-      --border-color: #F4F4F0;
-      --shadow-color: #000000;
-      --text-primary: #FAF8F2;
-      --text-secondary: #B8B8C2;
-      --hero-underline: #FFD60A;
+      --bg-page: #1B1E23;
+      --bg-card: #262A31;
+      --bg-muted: #1F2329;
+      --border-color: #D2D7E0;
+      --shadow-color: #0D0F12;
+      --text-primary: #F1F3F6;
+      --text-secondary: #9CA3AF;
+      --hero-underline: #F5B82E;
+    }
+
+    html.dark #quickAddBtn {
+      background-color: var(--bg-card) !important;
+      color: var(--text-primary) !important;
+    }
+
+    html.dark #openRecapBtn {
+      background-color: #4ADE80 !important;
+      color: #000000 !important;
+    }
+
+    html.dark #syncBadge,
+    html.dark #heroLevelPill,
+    html.dark #specialThemePill {
+      box-shadow: 3px 3px 0 var(--shadow-color);
+    }
+
+    html.dark #coursesFolderGrid [data-open-course="arch"] { --course-accent: #14B8A6; }
+    html.dark #coursesFolderGrid [data-open-course="db"] { --course-accent: #FBBF24; }
+    html.dark #coursesFolderGrid [data-open-course="oop"] { --course-accent: #9D8DF1; }
+    html.dark #coursesFolderGrid [data-open-course="ai"] { --course-accent: #F472B6; }
+    html.dark #coursesFolderGrid [data-open-course="net"] { --course-accent: #4ADE80; }
+    html.dark #coursesFolderGrid [data-open-course="pm"] { --course-accent: #FB923C; }
+
+    html.dark #coursesFolderGrid .nb-folder-tab,
+    html.dark #coursesFolderGrid .folder-course-icon {
+      background-color: var(--course-accent) !important;
+      color: #000000 !important;
     }
 
     html.theme-christmas {
