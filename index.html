@@ -1759,16 +1759,7 @@
 
     const RadarSFX = (() => {
       const STORAGE_KEY = 'radar_sfx_muted';
-      const MASTER_VOLUME = 0.21;
-      const courseSoundById = {
-        arch: 'courseArch',
-        db: 'courseDb',
-        oop: 'courseOop',
-        ai: 'courseAi',
-        net: 'courseNet',
-        pm: 'coursePm'
-      };
-      const courseSoundOrder = ['courseArch', 'courseDb', 'courseOop', 'courseAi', 'courseNet', 'coursePm'];
+      const MASTER_VOLUME = 0.20;
       let muted = false;
       let context = null;
       let masterGain = null;
@@ -1830,177 +1821,186 @@
         return resumePromise;
       }
 
-      function tone(ctx, fromHz, toHz, options = {}) {
-        const {
-          delay = 0,
-          duration = 0.12,
-          type = 'sine',
-          level = 0.2,
-          attack = 0.006,
-          release = 0.045
-        } = options;
-        const start = ctx.currentTime + delay;
-        const end = start + duration;
-        const oscillator = ctx.createOscillator();
-        const envelope = ctx.createGain();
-        oscillator.type = type;
-        oscillator.frequency.setValueAtTime(fromHz, start);
-        if (toHz && toHz !== fromHz) oscillator.frequency.exponentialRampToValueAtTime(toHz, end);
-        envelope.gain.setValueAtTime(0, start);
-        envelope.gain.linearRampToValueAtTime(level, start + Math.min(attack, duration * 0.4));
-        envelope.gain.setTargetAtTime(0, end, Math.max(0.008, release / 4));
-        oscillator.connect(envelope);
-        envelope.connect(masterGain);
-        oscillator.start(start);
-        oscillator.stop(end + release * 4);
-        oscillator.addEventListener('ended', () => {
-          oscillator.disconnect();
-          envelope.disconnect();
-        }, { once: true });
-      }
-
-      function noise(ctx, options = {}) {
-        const {
-          delay = 0,
-          duration = 0.035,
-          level = 0.12,
-          filter = 'highpass',
-          cutoff = 2400
-        } = options;
-        if (!noiseBuffer) {
-          noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
-          const data = noiseBuffer.getChannelData(0);
-          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-        }
-        const start = ctx.currentTime + delay;
-        const source = ctx.createBufferSource();
-        const filterNode = ctx.createBiquadFilter();
-        const envelope = ctx.createGain();
-        source.buffer = noiseBuffer;
-        filterNode.type = filter;
-        filterNode.frequency.setValueAtTime(cutoff, start);
-        envelope.gain.setValueAtTime(0, start);
-        envelope.gain.linearRampToValueAtTime(level, start + 0.003);
-        envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        source.connect(filterNode);
-        filterNode.connect(envelope);
-        envelope.connect(masterGain);
-        source.start(start);
-        source.stop(start + duration);
-        source.addEventListener('ended', () => {
-          source.disconnect();
-          filterNode.disconnect();
-          envelope.disconnect();
-        }, { once: true });
-      }
-
-      const patterns = {
-        courseArch(ctx) {
-          noise(ctx, { duration: 0.018, level: 0.13, cutoff: 3600 });
-          tone(ctx, 1420, 960, { duration: 0.035, type: 'triangle', level: 0.19 });
-          noise(ctx, { delay: 0.075, duration: 0.018, level: 0.11, cutoff: 3200 });
-          tone(ctx, 1120, 760, { delay: 0.075, duration: 0.04, type: 'triangle', level: 0.16 });
+      const profiles = {
+        courseSwitch: {
+          thockFreq: 145, clickFreq: 2100, noiseDur: 0.011,
+          upstrokeDelay: 0.038, gain: 0.85
         },
-        courseDb(ctx) {
-          tone(ctx, 320, 190, { duration: 0.2, type: 'sine', level: 0.3, release: 0.07 });
-          tone(ctx, 640, 380, { delay: 0.012, duration: 0.15, type: 'sine', level: 0.07 });
+        drawer: {
+          thockFreq: 125, thockDecay: 0.026, clickFreq: 1750, clickQ: 1.2,
+          noiseDur: 0.013, secondaryClickDelay: 0.003, upstrokeDelay: 0.041, gain: 0.75
         },
-        courseOop(ctx) {
-          tone(ctx, 392, 392, { duration: 0.11, type: 'triangle', level: 0.18 });
-          tone(ctx, 587, 587, { delay: 0.095, duration: 0.14, type: 'triangle', level: 0.16 });
+        taskCheck: {
+          thockFreq: 175, thockDecay: 0.018, clickFreq: 3300, clickQ: 3.2,
+          noiseDur: 0.009, upstrokeDelay: 0.031, gain: 0.88
         },
-        courseAi(ctx) {
-          tone(ctx, 523, 523, { duration: 0.19, level: 0.15 });
-          tone(ctx, 784, 784, { delay: 0.075, duration: 0.2, level: 0.12 });
-          tone(ctx, 1046, 1046, { delay: 0.15, duration: 0.24, level: 0.09 });
+        taskUncheck: {
+          thockFreq: 130, thockDecay: 0.025, clickFreq: 1600,
+          noiseDur: 0.010, upstrokeDelay: 0.034, gain: 0.38
         },
-        courseNet(ctx) {
-          tone(ctx, 660, 660, { duration: 0.13, level: 0.18 });
-          tone(ctx, 880, 880, { delay: 0.16, duration: 0.2, level: 0.095 });
+        enter: {
+          thockFreq: 135, clickFreq: 2300, noiseDur: 0.009,
+          upstrokeDelay: 0.034, gain: 0.76
         },
-        coursePm(ctx) {
-          noise(ctx, { duration: 0.025, level: 0.16, filter: 'lowpass', cutoff: 1800 });
-          tone(ctx, 280, 235, { duration: 0.1, type: 'triangle', level: 0.22 });
+        spacebar: {
+          thockFreq: 105, thockDecay: 0.032, clickFreq: 1550,
+          noiseDur: 0.014, upstrokeDelay: 0.044, gain: 0.9
         },
-        addAlert(ctx) {
-          tone(ctx, 440, 660, { duration: 0.16, type: 'triangle', level: 0.2 });
-          tone(ctx, 660, 660, { delay: 0.09, duration: 0.1, level: 0.1 });
+        searchTap: {
+          thockFreq: 160, clickFreq: 1900, noiseDur: 0.006, gain: 0.14
         },
-        publishAlert(ctx) {
-          tone(ctx, 523, 523, { duration: 0.19, level: 0.18 });
-          tone(ctx, 659, 659, { delay: 0.08, duration: 0.2, level: 0.17 });
-          tone(ctx, 784, 784, { delay: 0.16, duration: 0.24, level: 0.15 });
+        backspace: {
+          thockFreq: 140, clickFreq: 2200, noiseDur: 0.008,
+          gain: 0.72, doubleTapDelay: 0.046
         },
-        taskCheck(ctx) {
-          tone(ctx, 587, 587, { duration: 0.08, type: 'triangle', level: 0.18 });
-          tone(ctx, 880, 880, { delay: 0.075, duration: 0.15, type: 'triangle', level: 0.19 });
+        escape: {
+          thockFreq: 140, clickFreq: 2500, noiseDur: 0.008,
+          upstrokeDelay: 0.034, gain: 0.76
         },
-        taskUncheck(ctx) {
-          tone(ctx, 520, 360, { duration: 0.16, type: 'sine', level: 0.16 });
+        keyTap: {
+          thockFreq: 155, clickFreq: 2450, noiseDur: 0.008,
+          upstrokeDelay: 0.032, gain: 0.62
         },
-        searchFocus(ctx) {
-          tone(ctx, 740, 740, { duration: 0.035, type: 'triangle', level: 0.11, attack: 0.002, release: 0.02 });
+        lowTick: {
+          thockFreq: 170, clickFreq: 2700, noiseDur: 0.006, gain: 0.11
         },
-        clearSearch(ctx) {
-          tone(ctx, 500, 300, { duration: 0.11, type: 'triangle', level: 0.16 });
+        rotarySwitch: {
+          thockFreq: 140, clickFreq: 2500, noiseDur: 0.008,
+          upstrokeDelay: 0.034, gain: 0.76
         },
-        calendarFlip(ctx) {
-          noise(ctx, { duration: 0.075, level: 0.1, filter: 'bandpass', cutoff: 1900 });
-          tone(ctx, 560, 370, { delay: 0.018, duration: 0.13, type: 'triangle', level: 0.12 });
-        },
-        calendarDay(ctx, day) {
-          const dayNumber = Math.max(1, Math.min(31, Number(day) || 1));
-          const pitch = 320 + dayNumber * 6;
-          tone(ctx, pitch, pitch * 0.88, { duration: 0.055, type: 'triangle', level: 0.16, attack: 0.003, release: 0.03 });
-          tone(ctx, pitch * 1.5, pitch * 1.5, { delay: 0.045, duration: 0.055, level: 0.065 });
-        },
-        drawerClose(ctx) {
-          tone(ctx, 420, 240, { duration: 0.19, type: 'triangle', level: 0.17 });
-        },
-        drawerOpen(ctx) {
-          tone(ctx, 240, 440, { duration: 0.19, type: 'triangle', level: 0.17 });
-        },
-        accordionOpen(ctx) {
-          noise(ctx, { duration: 0.022, level: 0.055, filter: 'bandpass', cutoff: 2100 });
-          tone(ctx, 420, 560, { delay: 0.012, duration: 0.07, type: 'triangle', level: 0.1 });
-        },
-        accordionClose(ctx) {
-          noise(ctx, { duration: 0.022, level: 0.055, filter: 'bandpass', cutoff: 1700 });
-          tone(ctx, 560, 420, { delay: 0.012, duration: 0.07, type: 'triangle', level: 0.1 });
-        },
-        filterClick(ctx) {
-          tone(ctx, 920, 760, { duration: 0.045, type: 'triangle', level: 0.1, attack: 0.002, release: 0.025 });
-        },
-        radarJump(ctx) {
-          tone(ctx, 620, 780, { duration: 0.1, level: 0.15 });
-          tone(ctx, 1040, 1040, { delay: 0.065, duration: 0.09, level: 0.06 });
-        },
-        addPersonalTask(ctx) {
-          noise(ctx, { duration: 0.025, level: 0.08, filter: 'lowpass', cutoff: 1600 });
-          tone(ctx, 480, 640, { duration: 0.12, type: 'triangle', level: 0.17 });
-        },
-        deletePersonalTask(ctx) {
-          noise(ctx, { duration: 0.06, level: 0.06, filter: 'lowpass', cutoff: 1100 });
-          tone(ctx, 380, 210, { delay: 0.01, duration: 0.13, type: 'sine', level: 0.14 });
+        deleteKey: {
+          thockFreq: 115, clickFreq: 1300, noiseDur: 0.010, gain: 0.58
         }
       };
 
-      function play(name, value) {
-        if (muted || !patterns[name]) return;
+      const profileAliases = {
+        addAlert: 'enter',
+        publishAlert: 'spacebar',
+        addPersonalTask: 'spacebar',
+        searchFocus: 'searchTap',
+        clearSearch: 'backspace',
+        calendarFlip: 'escape',
+        calendarDay: 'keyTap',
+        drawerOpen: 'drawer',
+        drawerClose: 'drawer',
+        accordionOpen: 'lowTick',
+        accordionClose: 'lowTick',
+        filterClick: 'lowTick',
+        radarJump: 'keyTap',
+        deletePersonalTask: 'deleteKey'
+      };
+
+      function getNoiseBuffer(ctx) {
+        if (!noiseBuffer) {
+          noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.08), ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        }
+        return noiseBuffer;
+      }
+
+      function scheduleSwitch(ctx, {
+        thockFreq = 145,
+        thockDecay = 0.024,
+        clickFreq = 2100,
+        clickQ = 1.5,
+        noiseDur = 0.009,
+        upstrokeDelay = null,
+        secondaryClickDelay = null,
+        gain = 0.7,
+        filterType = 'bandpass',
+        startDelay = 0
+      } = {}) {
+        const start = ctx.currentTime + startDelay;
+        const pitch = 1 + (Math.random() * 0.06 - 0.03);
+        const oscillator = ctx.createOscillator();
+        const thockEnvelope = ctx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(thockFreq * pitch, start);
+        thockEnvelope.gain.setValueAtTime(0.0001, start);
+        thockEnvelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 0.52), start + 0.001);
+        thockEnvelope.gain.exponentialRampToValueAtTime(0.0001, start + thockDecay);
+        oscillator.connect(thockEnvelope);
+        thockEnvelope.connect(masterGain);
+        oscillator.start(start);
+        oscillator.stop(start + thockDecay + 0.004);
+        oscillator.addEventListener('ended', () => {
+          oscillator.disconnect();
+          thockEnvelope.disconnect();
+        }, { once: true });
+
+        const playClick = (delay, duration, level) => {
+          const clickStart = start + delay;
+          const source = ctx.createBufferSource();
+          const filterNode = ctx.createBiquadFilter();
+          const envelope = ctx.createGain();
+          const buffer = getNoiseBuffer(ctx);
+          source.buffer = buffer;
+          filterNode.type = filterType;
+          filterNode.frequency.setValueAtTime(clickFreq * pitch, clickStart);
+          filterNode.Q.setValueAtTime(clickQ, clickStart);
+          envelope.gain.setValueAtTime(0.0001, clickStart);
+          envelope.gain.linearRampToValueAtTime(Math.max(0.0002, gain * level), clickStart + Math.min(0.001, duration * 0.2));
+          envelope.gain.exponentialRampToValueAtTime(0.0001, clickStart + duration);
+          source.connect(filterNode);
+          filterNode.connect(envelope);
+          envelope.connect(masterGain);
+          const offset = Math.random() * Math.max(0, buffer.duration - duration);
+          source.start(clickStart, offset, duration);
+          source.addEventListener('ended', () => {
+            source.disconnect();
+            filterNode.disconnect();
+            envelope.disconnect();
+          }, { once: true });
+        };
+
+        playClick(0, noiseDur, 0.28);
+        if (Number.isFinite(secondaryClickDelay)) {
+          playClick(secondaryClickDelay, noiseDur * 0.86, 0.14);
+        }
+        if (Number.isFinite(upstrokeDelay)) {
+          const jitteredDelay = upstrokeDelay * (0.97 + Math.random() * 0.06);
+          playClick(jitteredDelay, noiseDur * 0.72, 0.11);
+        }
+      }
+
+      function playKeySwitch({
+        thockFreq = 145,
+        thockDecay = 0.024,
+        clickFreq = 2100,
+        clickQ = 1.5,
+        noiseDur = 0.009,
+        upstrokeDelay = null,
+        gain = 0.7,
+        ...options
+      } = {}) {
+        if (muted) return;
         void resumeContext().then(ctx => {
           if (!ctx || muted) return;
           try {
-            patterns[name](ctx, value);
+            scheduleSwitch(ctx, {
+              thockFreq, thockDecay, clickFreq, clickQ, noiseDur, upstrokeDelay, gain,
+              ...options
+            });
           } catch (error) {
-            console.warn(`RadarSFX could not play "${name}":`, error);
+            console.warn('RadarSFX could not play a mechanical key switch:', error);
           }
         });
       }
 
-      function playCourse(courseId, index) {
-        const fallbackIndex = Number.isInteger(index) && index >= 0 ? index : 0;
-        const sound = courseSoundById[courseId] || courseSoundOrder[fallbackIndex % courseSoundOrder.length];
-        play(sound);
+      function play(name) {
+        const profile = profiles[profileAliases[name] || name];
+        if (muted || !profile) return;
+        playKeySwitch(profile);
+        if (profile.doubleTapDelay) {
+          playKeySwitch({
+            ...profile,
+            startDelay: profile.doubleTapDelay,
+            doubleTapDelay: 0,
+            upstrokeDelay: null,
+            gain: profile.gain * 0.72
+          });
+        }
       }
 
       function toggleMuted() {
@@ -2026,7 +2026,7 @@
       document.addEventListener('touchstart', unlock, { capture: true, passive: true });
       document.addEventListener('keydown', unlock, { capture: true });
 
-      return { play, playCourse, toggleMuted, isMuted: () => muted };
+      return { play, playKeySwitch, toggleMuted, isMuted: () => muted };
     })();
 
     // ==================== SYSTEM OWNER (THE LORD) ====================
@@ -5814,6 +5814,7 @@
         requireManagerOrPrompt(() => openAlertModal({ presetCourseId: state.selectedCourseId }));
       });
       document.getElementById('tabCourseActive').addEventListener('click', () => {
+        RadarSFX.play('lowTick');
         state.courseStatusTab = 'active';
         state.courseItemTypeFilter = 'ALL';
         state.courseTagFilter = 'ALL';
@@ -5821,6 +5822,7 @@
         renderCourseDetail();
       });
       document.getElementById('tabCourseArchive').addEventListener('click', () => {
+        RadarSFX.play('lowTick');
         state.courseStatusTab = 'archive';
         state.courseItemTypeFilter = 'ALL';
         state.courseTagFilter = 'ALL';
@@ -5863,16 +5865,19 @@
 
       // Settings Modal Tabs
       document.getElementById('settingsTabStaff').addEventListener('click', () => {
+        RadarSFX.play('lowTick');
         state.settingsTab = 'staff';
         state.editingStaff = false;
         renderSettingsContent();
       });
       document.getElementById('settingsTabAuth').addEventListener('click', () => {
+        RadarSFX.play('lowTick');
         state.settingsTab = 'auth';
         renderSettingsContent();
       });
       document.getElementById('settingsTabDev').addEventListener('click', () => {
         if (!isDevPanelUser()) return;
+        RadarSFX.play('lowTick');
         state.settingsTab = 'dev';
         renderSettingsContent();
       });
@@ -6105,7 +6110,12 @@
 
       // Delegated Clicks
       document.addEventListener('click', (e) => {
-        const weeklySummary = e.target.closest('#weeklyBriefingBody summary');
+        const utilitySwitch = e.target.closest(
+          '#openSettingsBtn, #openRecapBtn, #headerRoleBadge, #toggleThemeBtn, #authThemeToggleBtn, #languageToggleBtn, #authLanguageToggleBtn, [data-toggle-hide-done], [data-close-modal]'
+        );
+        if (utilitySwitch) RadarSFX.play('rotarySwitch');
+
+        const weeklySummary = e.target.closest('details > summary');
         if (weeklySummary) {
           RadarSFX.play(weeklySummary.closest('details')?.open ? 'accordionClose' : 'accordionOpen');
         }
@@ -6138,8 +6148,7 @@
         const openC = e.target.closest('[data-open-course]');
         if (openC) {
           if (openC.closest('#coursesFolderGrid')) {
-            const courseIndex = getCurrentLevel().courses.findIndex(course => course.id === openC.dataset.openCourse);
-            RadarSFX.playCourse(openC.dataset.openCourse, courseIndex);
+            RadarSFX.play('courseSwitch');
           }
           state.courseStatusTab = 'active';
           state.courseItemTypeFilter = 'ALL';
@@ -6162,6 +6171,7 @@
 
         const cTag = e.target.closest('[data-course-tag]');
         if (cTag) {
+          RadarSFX.play('lowTick');
           state.courseTagFilter = cTag.dataset.courseTag;
           state.shouldStaggerAlerts = true;
           renderCourseDetail();
@@ -6170,6 +6180,7 @@
 
         const cType = e.target.closest('[data-course-type]');
         if (cType) {
+          RadarSFX.play('lowTick');
           state.courseItemTypeFilter = cType.dataset.courseType;
           state.shouldStaggerAlerts = true;
           renderCourseDetail();
@@ -6270,6 +6281,7 @@
             showToast('لا يمكنك حذف تنبيه خارج نطاقك 🔒', '#FF5C8D');
             return;
           }
+          RadarSFX.play('deleteKey');
           openConfirm('تأكيد الحذف', `هل تريد حذف "${ann?.title || 'هذا التنبيه'}"؟`, () => deleteAlert(id, cardEl));
           return;
         }
