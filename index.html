@@ -973,6 +973,10 @@
           class="nb-btn w-11 h-11 rounded-xl bg-card flex items-center justify-center text-lg">
           <span id="themeIcon">🌙</span>
         </button>
+        <button id="toggleSoundBtn" type="button" title="تبديل مؤثرات الصوت" aria-label="تبديل مؤثرات الصوت"
+          class="nb-btn w-11 h-11 rounded-xl bg-card flex items-center justify-center text-lg" aria-pressed="false">
+          <span id="soundIcon">🔊</span>
+        </button>
       </div>
     </header>
 
@@ -1687,6 +1691,278 @@
       onSnapshot, collection
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    const RadarSFX = (() => {
+      const STORAGE_KEY = 'radar_sfx_muted';
+      const MASTER_VOLUME = 0.21;
+      const courseSoundById = {
+        arch: 'courseArch',
+        db: 'courseDb',
+        oop: 'courseOop',
+        ai: 'courseAi',
+        net: 'courseNet',
+        pm: 'coursePm'
+      };
+      const courseSoundOrder = ['courseArch', 'courseDb', 'courseOop', 'courseAi', 'courseNet', 'coursePm'];
+      let muted = false;
+      let context = null;
+      let masterGain = null;
+      let noiseBuffer = null;
+      let resumePromise = null;
+
+      try {
+        muted = localStorage.getItem(STORAGE_KEY) === '1';
+      } catch (error) {
+        console.warn('RadarSFX could not read the mute preference:', error);
+      }
+
+      function syncMuteButton() {
+        const button = document.getElementById('toggleSoundBtn');
+        const icon = document.getElementById('soundIcon');
+        if (icon) icon.textContent = muted ? '🔇' : '🔊';
+        if (button) button.setAttribute('aria-pressed', String(muted));
+      }
+
+      function getContext() {
+        if (context) return context;
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCtor) return null;
+
+        try {
+          const nextContext = new AudioContextCtor();
+          const nextMaster = nextContext.createGain();
+          const compressor = nextContext.createDynamicsCompressor();
+          compressor.threshold.value = -18;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 8;
+          compressor.attack.value = 0.004;
+          compressor.release.value = 0.16;
+          nextMaster.gain.value = muted ? 0 : MASTER_VOLUME;
+          nextMaster.connect(compressor);
+          compressor.connect(nextContext.destination);
+          context = nextContext;
+          masterGain = nextMaster;
+          return context;
+        } catch (error) {
+          console.warn('RadarSFX could not initialize AudioContext:', error);
+          return null;
+        }
+      }
+
+      function resumeContext() {
+        const ctx = getContext();
+        if (!ctx) return Promise.resolve(null);
+        if (ctx.state === 'running') return Promise.resolve(ctx);
+        if (!resumePromise) {
+          resumePromise = ctx.resume()
+            .then(() => ctx.state === 'running' ? ctx : null)
+            .catch(error => {
+              console.warn('RadarSFX could not resume AudioContext:', error);
+              return null;
+            })
+            .finally(() => { resumePromise = null; });
+        }
+        return resumePromise;
+      }
+
+      function tone(ctx, fromHz, toHz, options = {}) {
+        const {
+          delay = 0,
+          duration = 0.12,
+          type = 'sine',
+          level = 0.2,
+          attack = 0.006,
+          release = 0.045
+        } = options;
+        const start = ctx.currentTime + delay;
+        const end = start + duration;
+        const oscillator = ctx.createOscillator();
+        const envelope = ctx.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(fromHz, start);
+        if (toHz && toHz !== fromHz) oscillator.frequency.exponentialRampToValueAtTime(toHz, end);
+        envelope.gain.setValueAtTime(0, start);
+        envelope.gain.linearRampToValueAtTime(level, start + Math.min(attack, duration * 0.4));
+        envelope.gain.setTargetAtTime(0, end, Math.max(0.008, release / 4));
+        oscillator.connect(envelope);
+        envelope.connect(masterGain);
+        oscillator.start(start);
+        oscillator.stop(end + release * 4);
+        oscillator.addEventListener('ended', () => {
+          oscillator.disconnect();
+          envelope.disconnect();
+        }, { once: true });
+      }
+
+      function noise(ctx, options = {}) {
+        const {
+          delay = 0,
+          duration = 0.035,
+          level = 0.12,
+          filter = 'highpass',
+          cutoff = 2400
+        } = options;
+        if (!noiseBuffer) {
+          noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        }
+        const start = ctx.currentTime + delay;
+        const source = ctx.createBufferSource();
+        const filterNode = ctx.createBiquadFilter();
+        const envelope = ctx.createGain();
+        source.buffer = noiseBuffer;
+        filterNode.type = filter;
+        filterNode.frequency.setValueAtTime(cutoff, start);
+        envelope.gain.setValueAtTime(0, start);
+        envelope.gain.linearRampToValueAtTime(level, start + 0.003);
+        envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        source.connect(filterNode);
+        filterNode.connect(envelope);
+        envelope.connect(masterGain);
+        source.start(start);
+        source.stop(start + duration);
+        source.addEventListener('ended', () => {
+          source.disconnect();
+          filterNode.disconnect();
+          envelope.disconnect();
+        }, { once: true });
+      }
+
+      const patterns = {
+        courseArch(ctx) {
+          noise(ctx, { duration: 0.018, level: 0.13, cutoff: 3600 });
+          tone(ctx, 1420, 960, { duration: 0.035, type: 'triangle', level: 0.19 });
+          noise(ctx, { delay: 0.075, duration: 0.018, level: 0.11, cutoff: 3200 });
+          tone(ctx, 1120, 760, { delay: 0.075, duration: 0.04, type: 'triangle', level: 0.16 });
+        },
+        courseDb(ctx) {
+          tone(ctx, 320, 190, { duration: 0.2, type: 'sine', level: 0.3, release: 0.07 });
+          tone(ctx, 640, 380, { delay: 0.012, duration: 0.15, type: 'sine', level: 0.07 });
+        },
+        courseOop(ctx) {
+          tone(ctx, 392, 392, { duration: 0.11, type: 'triangle', level: 0.18 });
+          tone(ctx, 587, 587, { delay: 0.095, duration: 0.14, type: 'triangle', level: 0.16 });
+        },
+        courseAi(ctx) {
+          tone(ctx, 523, 523, { duration: 0.19, level: 0.15 });
+          tone(ctx, 784, 784, { delay: 0.075, duration: 0.2, level: 0.12 });
+          tone(ctx, 1046, 1046, { delay: 0.15, duration: 0.24, level: 0.09 });
+        },
+        courseNet(ctx) {
+          tone(ctx, 660, 660, { duration: 0.13, level: 0.18 });
+          tone(ctx, 880, 880, { delay: 0.16, duration: 0.2, level: 0.095 });
+        },
+        coursePm(ctx) {
+          noise(ctx, { duration: 0.025, level: 0.16, filter: 'lowpass', cutoff: 1800 });
+          tone(ctx, 280, 235, { duration: 0.1, type: 'triangle', level: 0.22 });
+        },
+        addAlert(ctx) {
+          tone(ctx, 440, 660, { duration: 0.16, type: 'triangle', level: 0.2 });
+          tone(ctx, 660, 660, { delay: 0.09, duration: 0.1, level: 0.1 });
+        },
+        publishAlert(ctx) {
+          tone(ctx, 523, 523, { duration: 0.19, level: 0.18 });
+          tone(ctx, 659, 659, { delay: 0.08, duration: 0.2, level: 0.17 });
+          tone(ctx, 784, 784, { delay: 0.16, duration: 0.24, level: 0.15 });
+        },
+        taskCheck(ctx) {
+          tone(ctx, 587, 587, { duration: 0.08, type: 'triangle', level: 0.18 });
+          tone(ctx, 880, 880, { delay: 0.075, duration: 0.15, type: 'triangle', level: 0.19 });
+        },
+        taskUncheck(ctx) {
+          tone(ctx, 520, 360, { duration: 0.16, type: 'sine', level: 0.16 });
+        },
+        searchFocus(ctx) {
+          tone(ctx, 740, 740, { duration: 0.035, type: 'triangle', level: 0.11, attack: 0.002, release: 0.02 });
+        },
+        clearSearch(ctx) {
+          tone(ctx, 500, 300, { duration: 0.11, type: 'triangle', level: 0.16 });
+        },
+        calendarFlip(ctx) {
+          noise(ctx, { duration: 0.075, level: 0.1, filter: 'bandpass', cutoff: 1900 });
+          tone(ctx, 560, 370, { delay: 0.018, duration: 0.13, type: 'triangle', level: 0.12 });
+        },
+        calendarDay(ctx, day) {
+          const dayNumber = Math.max(1, Math.min(31, Number(day) || 1));
+          const pitch = 320 + dayNumber * 6;
+          tone(ctx, pitch, pitch * 0.88, { duration: 0.055, type: 'triangle', level: 0.16, attack: 0.003, release: 0.03 });
+          tone(ctx, pitch * 1.5, pitch * 1.5, { delay: 0.045, duration: 0.055, level: 0.065 });
+        },
+        drawerClose(ctx) {
+          tone(ctx, 420, 240, { duration: 0.19, type: 'triangle', level: 0.17 });
+        },
+        drawerOpen(ctx) {
+          tone(ctx, 240, 440, { duration: 0.19, type: 'triangle', level: 0.17 });
+        },
+        accordionOpen(ctx) {
+          noise(ctx, { duration: 0.022, level: 0.055, filter: 'bandpass', cutoff: 2100 });
+          tone(ctx, 420, 560, { delay: 0.012, duration: 0.07, type: 'triangle', level: 0.1 });
+        },
+        accordionClose(ctx) {
+          noise(ctx, { duration: 0.022, level: 0.055, filter: 'bandpass', cutoff: 1700 });
+          tone(ctx, 560, 420, { delay: 0.012, duration: 0.07, type: 'triangle', level: 0.1 });
+        },
+        filterClick(ctx) {
+          tone(ctx, 920, 760, { duration: 0.045, type: 'triangle', level: 0.1, attack: 0.002, release: 0.025 });
+        },
+        radarJump(ctx) {
+          tone(ctx, 620, 780, { duration: 0.1, level: 0.15 });
+          tone(ctx, 1040, 1040, { delay: 0.065, duration: 0.09, level: 0.06 });
+        },
+        addPersonalTask(ctx) {
+          noise(ctx, { duration: 0.025, level: 0.08, filter: 'lowpass', cutoff: 1600 });
+          tone(ctx, 480, 640, { duration: 0.12, type: 'triangle', level: 0.17 });
+        },
+        deletePersonalTask(ctx) {
+          noise(ctx, { duration: 0.06, level: 0.06, filter: 'lowpass', cutoff: 1100 });
+          tone(ctx, 380, 210, { delay: 0.01, duration: 0.13, type: 'sine', level: 0.14 });
+        }
+      };
+
+      function play(name, value) {
+        if (muted || !patterns[name]) return;
+        void resumeContext().then(ctx => {
+          if (!ctx || muted) return;
+          try {
+            patterns[name](ctx, value);
+          } catch (error) {
+            console.warn(`RadarSFX could not play "${name}":`, error);
+          }
+        });
+      }
+
+      function playCourse(courseId, index) {
+        const fallbackIndex = Number.isInteger(index) && index >= 0 ? index : 0;
+        const sound = courseSoundById[courseId] || courseSoundOrder[fallbackIndex % courseSoundOrder.length];
+        play(sound);
+      }
+
+      function toggleMuted() {
+        muted = !muted;
+        try {
+          localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
+        } catch (error) {
+          console.warn('RadarSFX could not save the mute preference:', error);
+        }
+        if (masterGain && context) {
+          masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, context.currentTime, 0.018);
+        }
+        syncMuteButton();
+        if (!muted) void resumeContext();
+      }
+
+      function unlock() {
+        if (!muted) void resumeContext();
+      }
+
+      syncMuteButton();
+      document.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+      document.addEventListener('touchstart', unlock, { capture: true, passive: true });
+      document.addEventListener('keydown', unlock, { capture: true });
+
+      return { play, playCourse, toggleMuted, isMuted: () => muted };
+    })();
+
     // ==================== SYSTEM OWNER (THE LORD) ====================
     const LORD_EMAIL = 'tony7878mfs@gmail.com';
 
@@ -1707,6 +1983,7 @@
       },
       en: {
         'رادار الدفعة — Level 2 | BUA AI & Data Management': 'Cohort Radar — Level 2 | BUA AI & Data Management',
+        'تبديل مؤثرات الصوت': 'Toggle sound effects',
         'Level 2 • Fall 2026': 'Level 2 • Fall 2026',
         'تغيير اللغة': 'Switch language to Arabic',
         'نتائج البحث': 'Search results',
@@ -2622,6 +2899,7 @@
 
         // Double click resets width to crisp default
         resizer.addEventListener('dblclick', () => {
+          const wasCollapsed = side === 'weekly' ? state.weeklyCollapsed : state.personalCollapsed;
           if (side === 'weekly') {
             state.weeklyCollapsed = false;
             state.weeklyWidth = 255;
@@ -2629,6 +2907,7 @@
             state.personalCollapsed = false;
             state.personalWidth = 255;
           }
+          if (wasCollapsed) RadarSFX.play('drawerOpen');
           applyPaneWidths();
           savePaneLayout();
           renderWeeklyBriefing();
@@ -2643,6 +2922,7 @@
           const startWidth = side === 'weekly'
             ? (state.weeklyCollapsed ? 54 : state.weeklyWidth)
             : (state.personalCollapsed ? 54 : state.personalWidth);
+          const wasCollapsed = side === 'weekly' ? state.weeklyCollapsed : state.personalCollapsed;
 
           resizer.classList.add('dragging');
           document.body.classList.add('is-resizing');
@@ -2683,6 +2963,8 @@
             document.body.classList.remove('is-resizing');
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            const isCollapsed = side === 'weekly' ? state.weeklyCollapsed : state.personalCollapsed;
+            if (isCollapsed !== wasCollapsed) RadarSFX.play(isCollapsed ? 'drawerClose' : 'drawerOpen');
             savePaneLayout();
             renderWeeklyBriefing();
             renderPersonalTasks();
@@ -2832,6 +3114,7 @@
 
     function toggleCalendarShortcut() {
       if (!state.user || !document.getElementById('onboardingModal').classList.contains('hidden')) return;
+      RadarSFX.play('calendarFlip');
       state.searchQuery = '';
       document.getElementById('quickSearchInput').value = '';
 
@@ -3467,6 +3750,7 @@
       }
 
       const fixedAuthor = getFixedUsername();
+      if (!editId) RadarSFX.play('publishAlert');
       if (state.db && state.user) {
         try {
           if (editId) {
@@ -3551,6 +3835,7 @@
 
       const wasDone = state.doneIds.includes(id);
       const nextDone = !wasDone;
+      RadarSFX.play(nextDone ? 'taskCheck' : 'taskUncheck');
       const cardEl = btnEl?.closest('[data-alert-card]');
       const titleSpan = cardEl?.querySelector('.strike-title');
 
@@ -3612,6 +3897,7 @@
         showToast('وصلت للحد الأقصى (50 مهمة خاصة)', '#FF5C8D');
         return false;
       }
+      RadarSFX.play('addPersonalTask');
       const id = 'pt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
       const task = {
         id,
@@ -3636,6 +3922,7 @@
       const cur = state.personalTasks.find(t => t.id === taskId);
       if (!cur) { state.busyDoneToggle.delete(taskId); return; }
       const nextDone = !cur.done;
+      RadarSFX.play(nextDone ? 'taskCheck' : 'taskUncheck');
 
       const cardEl = btnEl?.closest('[data-pt-card]');
       const titleSpan = cardEl?.querySelector('.strike-title');
@@ -3681,6 +3968,7 @@
     }
 
     async function deletePersonalTask(taskId, cardEl = null) {
+      RadarSFX.play('deletePersonalTask');
       if (cardEl) {
         cardEl.classList.add('animate-slide-out');
         await new Promise(r => setTimeout(r, 240));
@@ -5011,6 +5299,7 @@
         showToast('لا يمكنك تعديل تنبيه خارج نطاقك 🔒', '#FF5C8D');
         return;
       }
+      if (!editAnn) RadarSFX.play('addAlert');
 
       const lvl = getCurrentLevel();
       const form = document.getElementById('alertForm');
@@ -5319,11 +5608,13 @@
 
       // Theme Cycle
       document.getElementById('toggleThemeBtn').addEventListener('click', cycleTheme);
+      document.getElementById('toggleSoundBtn').addEventListener('click', () => RadarSFX.toggleMuted());
 
       // Calendar View Toggle
       document.getElementById('toggleCalendarBtn').addEventListener('click', toggleCalendarShortcut);
       document.querySelectorAll('[data-weekly-filter]').forEach(button => {
         button.addEventListener('click', () => {
+          RadarSFX.play('filterClick');
           state.weeklyFilter = button.dataset.weeklyFilter;
           renderWeeklyBriefing();
         });
@@ -5331,12 +5622,15 @@
 
       // Side Drawers Toggle & Desktop Vertical Rail Expand
       document.getElementById('toggleWeeklyBtn').addEventListener('click', () => {
-        state.weeklyCollapsed = !state.weeklyCollapsed;
+        const willCollapse = !state.weeklyCollapsed;
+        RadarSFX.play(willCollapse ? 'drawerClose' : 'drawerOpen');
+        state.weeklyCollapsed = willCollapse;
         applyPaneWidths();
         savePaneLayout();
         renderWeeklyBriefing();
       });
       document.getElementById('expandWeeklyRailBtn').addEventListener('click', () => {
+        if (state.weeklyCollapsed) RadarSFX.play('drawerOpen');
         state.weeklyCollapsed = false;
         applyPaneWidths();
         savePaneLayout();
@@ -5344,12 +5638,15 @@
       });
 
       document.getElementById('togglePersonalBtn').addEventListener('click', () => {
-        state.personalCollapsed = !state.personalCollapsed;
+        const willCollapse = !state.personalCollapsed;
+        RadarSFX.play(willCollapse ? 'drawerClose' : 'drawerOpen');
+        state.personalCollapsed = willCollapse;
         applyPaneWidths();
         savePaneLayout();
         renderPersonalTasks();
       });
       document.getElementById('expandPersonalRailBtn').addEventListener('click', () => {
+        if (state.personalCollapsed) RadarSFX.play('drawerOpen');
         state.personalCollapsed = false;
         applyPaneWidths();
         savePaneLayout();
@@ -5407,13 +5704,24 @@
       });
 
       // Quick Search & Add
-      document.getElementById('quickSearchInput').addEventListener('input', (e) => {
+      const quickSearchInput = document.getElementById('quickSearchInput');
+      let lastSearchFocusSfxAt = 0;
+      const playSearchFocusSfx = () => {
+        const now = performance.now();
+        if (now - lastSearchFocusSfxAt < 140) return;
+        lastSearchFocusSfxAt = now;
+        RadarSFX.play('searchFocus');
+      };
+      quickSearchInput.addEventListener('focus', playSearchFocusSfx);
+      quickSearchInput.addEventListener('pointerdown', playSearchFocusSfx);
+      quickSearchInput.addEventListener('input', (e) => {
         state.searchQuery = e.target.value;
         renderAll();
       });
       document.getElementById('clearSearchBtn').addEventListener('click', () => {
+        RadarSFX.play('clearSearch');
         state.searchQuery = '';
-        document.getElementById('quickSearchInput').value = '';
+        quickSearchInput.value = '';
         renderAll();
       });
       document.getElementById('quickAddBtn').addEventListener('click', () => {
@@ -5444,16 +5752,19 @@
 
       // Calendar Controls
       document.getElementById('calPrevBtn').addEventListener('click', () => {
+        RadarSFX.play('calendarDay', Number(state.calSelectedDate?.slice(-2)));
         state.calMonth--;
         if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
         renderCalendar(true, false);
       });
       document.getElementById('calNextBtn').addEventListener('click', () => {
+        RadarSFX.play('calendarDay', Number(state.calSelectedDate?.slice(-2)));
         state.calMonth++;
         if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
         renderCalendar(true, false);
       });
       document.getElementById('calTodayBtn').addEventListener('click', () => {
+        RadarSFX.play('calendarDay', Number(getLocalTodayStr().slice(-2)));
         const now = new Date();
         state.calYear = now.getFullYear();
         state.calMonth = now.getMonth();
@@ -5716,6 +6027,11 @@
 
       // Delegated Clicks
       document.addEventListener('click', (e) => {
+        const weeklySummary = e.target.closest('#weeklyBriefingBody summary');
+        if (weeklySummary) {
+          RadarSFX.play(weeklySummary.closest('details')?.open ? 'accordionClose' : 'accordionOpen');
+        }
+
         const hideDoneSwitch = e.target.closest('[data-toggle-hide-done]');
         if (hideDoneSwitch) {
           state.hideDone = !state.hideDone;
@@ -5743,6 +6059,10 @@
 
         const openC = e.target.closest('[data-open-course]');
         if (openC) {
+          if (openC.closest('#coursesFolderGrid')) {
+            const courseIndex = getCurrentLevel().courses.findIndex(course => course.id === openC.dataset.openCourse);
+            RadarSFX.playCourse(openC.dataset.openCourse, courseIndex);
+          }
           state.courseStatusTab = 'active';
           state.courseItemTypeFilter = 'ALL';
           state.courseTagFilter = 'ALL';
@@ -5752,6 +6072,7 @@
 
         const jumpC = e.target.closest('[data-jump-course]');
         if (jumpC) {
+          RadarSFX.play('radarJump');
           state.searchQuery = '';
           document.getElementById('quickSearchInput').value = '';
           state.courseStatusTab = 'active';
@@ -5792,6 +6113,7 @@
 
         const calDay = e.target.closest('[data-cal-day]');
         if (calDay) {
+          RadarSFX.play('calendarDay', Number(calDay.dataset.calDay.slice(-2)));
           state.calSelectedDate = calDay.dataset.calDay;
           renderCalendar(false, true);
           return;
