@@ -97,6 +97,43 @@
       color: #000000 !important;
     }
 
+    html.theme-cream {
+      --bg-page: #F5EFE0;
+      --bg-card: #FCF9F2;
+      --bg-muted: #EAE2D0;
+      --border-color: #141414;
+      --shadow-color: #141414;
+      --text-primary: #141414;
+      --text-secondary: #57534E;
+      --hero-underline: #F5B82E;
+    }
+
+    html.theme-cream #quickAddBtn,
+    html.theme-cream #headerRoleBadge[data-role="lord"] {
+      background-color: #F5C43D !important;
+    }
+
+    html.theme-cream #openRecapBtn {
+      background-color: #5ED48D !important;
+      color: #000000 !important;
+    }
+
+    html.theme-cream #heroLevelPill { background-color: #18B89A !important; }
+    html.theme-cream #sectionBadgeInline { background-color: #9E8DF2 !important; }
+
+    html.theme-cream #coursesFolderGrid [data-open-course="arch"] { --course-accent: #34BFA3; }
+    html.theme-cream #coursesFolderGrid [data-open-course="db"] { --course-accent: #F5C242; }
+    html.theme-cream #coursesFolderGrid [data-open-course="oop"] { --course-accent: #9E8DF2; }
+    html.theme-cream #coursesFolderGrid [data-open-course="ai"] { --course-accent: #F27878; }
+    html.theme-cream #coursesFolderGrid [data-open-course="net"] { --course-accent: #68C98E; }
+    html.theme-cream #coursesFolderGrid [data-open-course="pm"] { --course-accent: #F29152; }
+
+    html.theme-cream #coursesFolderGrid .nb-folder-tab,
+    html.theme-cream #coursesFolderGrid .folder-course-icon {
+      background-color: var(--course-accent) !important;
+      color: #000000 !important;
+    }
+
     html.theme-christmas {
       --bg-page: #F7FBF8;
       --bg-card: #FFFFFF;
@@ -3031,6 +3068,7 @@
     function getActiveVisualTheme() {
       const special = getEffectiveSpecialTheme();
       if (state.themePref === 'light') return 'light';
+      if (state.themePref === 'cream') return 'cream';
       if (state.themePref === 'dark') return 'dark';
       if (state.themePref === 'special' || state.themePref === 'auto') return special || 'light';
       return 'light';
@@ -3041,7 +3079,7 @@
       const active = getActiveVisualTheme();
       const special = getEffectiveSpecialTheme();
 
-      html.classList.remove('dark', 'theme-christmas', 'theme-finals', 'theme-midterm', 'theme-vacation');
+      html.classList.remove('dark', 'theme-cream', 'theme-christmas', 'theme-finals', 'theme-midterm', 'theme-vacation');
       document.getElementById('overlayChristmas').classList.add('hidden');
       document.getElementById('overlayVacation').classList.add('hidden');
 
@@ -3056,6 +3094,10 @@
       } else if (active === 'light') {
         themeIcon.textContent = '🌙';
         authThemeIcon.textContent = '🌙';
+      } else if (active === 'cream') {
+        html.classList.add('theme-cream');
+        themeIcon.textContent = '📜';
+        authThemeIcon.textContent = '📜';
       } else {
         html.classList.add(`theme-${active}`);
         const emo = SPECIAL_THEMES[active]?.emoji || '✨';
@@ -3086,13 +3128,10 @@
     function cycleTheme() {
       const special = getEffectiveSpecialTheme();
       const active = getActiveVisualTheme();
-      if (special) {
-        if (active === 'light') state.themePref = 'dark';
-        else if (active === 'dark') state.themePref = 'special';
-        else state.themePref = 'light';
-      } else {
-        state.themePref = active === 'dark' ? 'light' : 'dark';
-      }
+      if (active === 'light') state.themePref = 'cream';
+      else if (active === 'cream') state.themePref = 'dark';
+      else if (active === 'dark') state.themePref = special ? 'special' : 'light';
+      else state.themePref = 'light';
       applyTheme(true);
       saveUserPrefs();
     }
@@ -3575,7 +3614,7 @@
       const u6 = onSnapshot(doc(state.db, 'artifacts', appId, 'users', state.user.uid, 'prefs', 'main'), async (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          if (['auto', 'light', 'dark', 'special'].includes(data.themePref)) state.themePref = data.themePref;
+          if (['auto', 'light', 'cream', 'dark', 'special'].includes(data.themePref)) state.themePref = data.themePref;
           if (data.selectedSection) state.selectedSection = data.selectedSection;
           if (Array.isArray(data.doneIds)) state.doneIds = data.doneIds;
           if (typeof data.hideDone === 'boolean') state.hideDone = data.hideDone;
@@ -4264,6 +4303,7 @@
 
       const roleBadge = document.getElementById('headerRoleBadge');
       const roleText = document.getElementById('headerRoleText');
+      roleBadge.dataset.role = state.role;
       if (state.role === 'lord') {
         roleText.textContent = '👑 The Lord';
         roleBadge.style.backgroundColor = '#FFD60A';
