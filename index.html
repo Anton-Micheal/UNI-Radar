@@ -895,7 +895,7 @@
 
       <form id="emailAuthForm" class="space-y-3">
         <div id="emailSignupNameWrap" class="hidden">
-          <label for="emailAuthName" class="block text-xs font-black mb-1">اسم المستخدم (Username)</label>
+          <label for="emailAuthName" class="block text-xs font-black mb-1">اسم المستخدم</label>
           <input id="emailAuthName" type="text" placeholder="مثال: أحمد محمد"
             class="nb-input w-full px-3.5 py-2.5 text-sm font-bold" />
         </div>
@@ -1272,7 +1272,7 @@
 
       <form id="onboardingForm" class="space-y-3.5">
         <div id="onboardingUsernameWrap">
-          <label for="onboardingUsernameInput" class="block text-xs font-black mb-1.5">اسمك (Username ثابت) <span class="text-[#FF5C8D]">*</span></label>
+          <label for="onboardingUsernameInput" class="block text-xs font-black mb-1.5">اسمك الثابت <span class="text-[#FF5C8D]">*</span></label>
           <input id="onboardingUsernameInput" type="text" required minlength="2" maxlength="40" placeholder="مثال: أحمد محمد"
             class="nb-input w-full px-3.5 py-2.5 text-sm font-bold" />
         </div>
@@ -1433,7 +1433,7 @@
         <div class="nb-card-sm p-4 bg-muted space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="text-xs font-bold text-sec">اسم المستخدم (Username)</div>
+              <div class="text-xs font-bold text-sec">اسم المستخدم</div>
               <div id="accountDisplayName" class="text-base font-black truncate mt-0.5">—</div>
               <div id="accountDisplayEmail" class="text-xs font-bold text-sec font-en truncate">—</div>
             </div>
@@ -1467,7 +1467,7 @@
           <div class="text-xs font-black">🔍 بحث وفلترة القوائم</div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
             <div class="sm:col-span-8">
-              <input id="devSearchInput" type="search" placeholder="ابحث بالـ Username أو الإيميل..."
+              <input id="devSearchInput" type="search" placeholder="ابحث بالاسم أو البريد الإلكتروني..."
                 class="nb-input w-full px-3 py-2 text-xs font-bold" />
             </div>
             <div class="sm:col-span-4">
@@ -1519,7 +1519,7 @@
 
         <div class="nb-card-sm p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="text-sm font-black">🎓 قائمة الطلاب (Students)</h4>
+            <h4 class="text-sm font-black">🎓 قائمة الطلاب</h4>
             <span id="devStudentsCountBadge" class="px-2 py-0.5 rounded-lg border-2 border-nb bg-[#FFD60A] nb-ink text-[11px] font-black">0</span>
           </div>
           <div id="devStudentsList" class="space-y-2 max-h-80 overflow-y-auto no-scrollbar"></div>
@@ -1967,20 +1967,6 @@
     const LORD_EMAIL = 'tony7878mfs@gmail.com';
 
     const TRANSLATIONS = {
-      ar: {
-        'اسم المستخدم (Username)': 'اسم المستخدم',
-        'اسمك (Username ثابت)': 'اسمك الثابت',
-        'ابحث بالـ Username أو الإيميل...': 'ابحث بالاسم أو البريد الإلكتروني...',
-        '🎓 قائمة الطلاب (Students)': '🎓 قائمة الطلاب',
-        'Switch language to Arabic': 'تغيير اللغة',
-        'Group ': 'جروب ',
-        'In this week': 'هذا الأسبوع',
-        'Open': 'مفتوحة',
-        'Overdue !': 'متأخر !',
-        'Today !': 'انهاردة !',
-        'Tomorrow !': 'بكرا !',
-        'In 2 days': 'بعد يومين'
-      },
       en: {
         'رادار الدفعة — Level 2 | BUA AI & Data Management': 'Cohort Radar — Level 2 | BUA AI & Data Management',
         'تبديل مؤثرات الصوت': 'Toggle sound effects',
@@ -1989,7 +1975,7 @@
         'نتائج البحث': 'Search results',
         'سكشنك الدراسي': 'Your study section',
         '✍️ الناشر:': '✍️ Posted by:',
-        'اسمك (Username ثابت)': 'Your name (permanent username)',
+        'اسمك الثابت': 'Your name (permanent username)',
         'عنوان العنصر': 'Item title',
         'تاريخ الديدلاين': 'Due date',
         '🔗 الروابط': '🔗 Links',
@@ -2025,7 +2011,7 @@
         'أو بالبريد الإلكتروني': 'Or continue with email',
         'تسجيل الدخول': 'Sign in',
         'حساب جديد': 'Create account',
-        'اسم المستخدم (Username)': 'Username',
+        'اسم المستخدم': 'Username',
         'مثال: أحمد محمد': 'e.g. Alex Smith',
         'البريد الإلكتروني': 'Email address',
         'كلمة المرور': 'Password',
@@ -2073,7 +2059,7 @@
         '+ إضافة مهمة خاصة': '+ Add personal task',
         'أهلاً بيك في رادار الدفعة': 'Welcome to Cohort Radar',
         'أكد اسمك الثابت وسكشنك الدراسي للمتابعة': 'Confirm your name and study section to continue',
-        'اسمك (Username ثابت) ': 'Your name (permanent username) ',
+        'اسمك الثابت ': 'Your name (permanent username) ',
         'سكشنك الدراسي ': 'Your study section ',
         'حفظ والدخول للرادار ✅': 'Save and continue ✅',
         '➕ إضافة تنبيه': '➕ Add alert',
@@ -2112,14 +2098,14 @@
         ': مطور مساعد بصلاحيات لوحة المطور الكاملة.': ': Assistant developer with full developer-panel access.',
         ': المالك الأساسي للنظام بأعلى سلطة وحصانة كاملة.': ': System owner with the highest authority and full protection.',
         '🔍 بحث وفلترة القوائم': '🔍 Search and filter lists',
-        'ابحث بالـ Username أو الإيميل...': 'Search by username or email...',
+        'ابحث بالاسم أو البريد الإلكتروني...': 'Search by username or email...',
         'كل السكاشن': 'All sections',
         'بدون سكشن': 'No section',
         '👥 فريق الإدارة والصلاحيات': '👥 Admin team and roles',
         'الرتبة': 'Role',
         'السكشن': 'Section',
         'تعيين / تحديث الرتبة ✅': 'Assign / update role ✅',
-        '🎓 قائمة الطلاب (Students)': '🎓 Student list',
+        '🎓 قائمة الطلاب': '🎓 Student list',
         '🚫 الحسابات المحظورة': '🚫 Blocked accounts',
         '🎨 ثيمات الدفعة': '🎨 Cohort themes',
         '💾 النسخ الاحتياطي (JSON)': '💾 Backup (JSON)',
@@ -2181,7 +2167,6 @@
         'عادي': 'Default',
         'مواد • ': 'courses • ',
         'جروب ': 'Group ',
-        'Group ': 'Group ',
         'تلقائي / عند الدخول': 'Automatic / on sign-in',
         '— سكشن —': '— Section —',
         'تغيير الرتبة': 'Change role',
@@ -2331,15 +2316,9 @@
       }
     };
 
-    const TRANSLATION_PAIRS = {
-      en: Object.entries(TRANSLATIONS.en)
-        .filter(([source, translated]) => source && source !== translated)
-        .sort((a, b) => b[0].length - a[0].length),
-      ar: Object.entries(TRANSLATIONS.en)
-        .map(([source, translated]) => [translated, TRANSLATIONS.ar[source] || source])
-        .filter(([source, translated]) => source && source !== translated)
-        .sort((a, b) => b[0].length - a[0].length)
-    };
+    const TRANSLATION_PAIRS = Object.entries(TRANSLATIONS.en)
+      .filter(([source, translated]) => source && source !== translated)
+      .sort((a, b) => b[0].length - a[0].length);
 
     function getInitialLanguage() {
       const requested = new URLSearchParams(window.location.search).get('lang');
@@ -2354,16 +2333,13 @@
 
     const originalTextNodes = new WeakMap();
     const originalAttributes = new WeakMap();
+    let appliedLanguage = null;
 
     function translateValue(value, language = state.language) {
-      if (Object.prototype.hasOwnProperty.call(TRANSLATIONS[language], value)) {
-        return TRANSLATIONS[language][value];
-      }
-      if (language === 'ar') {
-        const source = Object.keys(TRANSLATIONS.en).find(key => TRANSLATIONS.en[key] === value);
-        if (source) return TRANSLATIONS.ar[source] || source;
-      }
-      return value;
+      if (language !== 'en') return value;
+      return Object.prototype.hasOwnProperty.call(TRANSLATIONS.en, value)
+        ? TRANSLATIONS.en[value]
+        : value;
     }
 
     function t(source) {
@@ -2371,9 +2347,10 @@
     }
 
     function translateText(value) {
+      if (state.language !== 'en') return value;
       const exact = translateValue(value);
       if (exact !== value) return exact;
-      return TRANSLATION_PAIRS[state.language]
+      return TRANSLATION_PAIRS
         .reduce((text, [source, translated]) => text.split(source).join(translated), value);
     }
 
@@ -2419,22 +2396,50 @@
       if (root.querySelectorAll) root.querySelectorAll('*').forEach(translateElementAttributes);
     }
 
+    function restoreCachedNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (originalTextNodes.has(node)) {
+          const original = originalTextNodes.get(node);
+          if (node.nodeValue !== original) node.nodeValue = original;
+        }
+        return;
+      }
+
+      const originals = originalAttributes.get(node);
+      if (!originals) return;
+      originals.forEach((original, name) => {
+        if (node.hasAttribute(name) && node.getAttribute(name) !== original) {
+          node.setAttribute(name, original);
+        }
+      });
+    }
+
+    function restoreSubtree(root) {
+      restoreCachedNode(root);
+      if (root.nodeType !== Node.ELEMENT_NODE && root !== document) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) restoreCachedNode(walker.currentNode);
+    }
+
     function applyLanguage() {
       document.documentElement.lang = state.language;
       document.documentElement.dir = state.language === 'en' ? 'ltr' : 'rtl';
       document.title = translateValue('رادار الدفعة — Level 2 | BUA AI & Data Management');
+      if (state.language === 'ar' && appliedLanguage === 'en') {
+        restoreSubtree(document.body);
+      }
       document.querySelectorAll('#languageToggleBtn, #authLanguageToggleBtn').forEach(button => {
         button.setAttribute('aria-label', state.language === 'en' ? 'Switch language to Arabic' : 'تغيير اللغة');
         button.innerHTML = state.language === 'en'
           ? '<span class="opacity-60">عربي</span> | <strong>EN</strong>'
           : '<strong>عربي</strong> | <span class="opacity-60">EN</span>';
       });
-      translateSubtree(document.body);
       renderAll();
       if (!document.getElementById('recapModal').classList.contains('hidden')) {
         document.getElementById('recapTextarea').value = buildRecapText();
       }
-      translateSubtree(document.body);
+      if (state.language === 'en') translateSubtree(document.body);
+      appliedLanguage = state.language;
     }
 
     function toggleLanguage() {
@@ -3371,7 +3376,7 @@
         const sel = document.getElementById('onboardingSectionSelect');
         const preSec = state.adminSection || (lvl.sections.includes(state.selectedSection) ? state.selectedSection : '');
         sel.innerHTML = `<option value="" disabled ${!preSec ? 'selected' : ''}>-- اختر سكشنك الدراسي --</option>` +
-          lvl.sections.map(s => `<option value="${escapeHtml(s)}" ${preSec === s ? 'selected' : ''} class="bg-white text-black">سكشن ${escapeHtml(s)} (Group ${getGroupFromSection(s)})</option>`).join('');
+          lvl.sections.map(s => `<option value="${escapeHtml(s)}" ${preSec === s ? 'selected' : ''} class="bg-white text-black">سكشن ${escapeHtml(s)} (جروب ${getGroupFromSection(s)})</option>`).join('');
 
         modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -4169,7 +4174,10 @@
     // ==================== RENDER ENGINE ====================
     function renderAll() {
       applyTheme(false);
-      if (!state.user) return;
+      if (!state.user) {
+        if (state.language === 'en') translateSubtree(document.body);
+        return;
+      }
 
       applyPaneWidths();
       renderHeaderAndHero();
@@ -4201,6 +4209,7 @@
       if (!document.getElementById('settingsModal').classList.contains('hidden')) {
         renderSettingsContent();
       }
+      if (state.language === 'en') translateSubtree(document.body);
     }
 
     function syncHideDoneSwitches() {
@@ -4248,7 +4257,7 @@
       lvl.groups.forEach(g => {
         const secs = lvl.sections.filter(s => getGroupFromSection(s) === g);
         if (secs.length) {
-          optHtml += `<optgroup label="Group ${escapeHtml(g)}" class="bg-white text-black">`;
+          optHtml += `<optgroup label="جروب ${escapeHtml(g)}" class="bg-white text-black">`;
           secs.forEach(s => {
             optHtml += `<option value="${escapeHtml(s)}" class="bg-white text-black">سكشن ${escapeHtml(s)}</option>`;
           });
@@ -5404,7 +5413,7 @@
       } else if (type === 'group') {
         wrap.classList.remove('hidden');
         const allowedGroups = isAdminPlus() ? lvl.groups : [getAdminGroup()].filter(Boolean);
-        sel.innerHTML = allowedGroups.map(g => `<option value="${escapeHtml(g)}" class="bg-white text-black">Group ${escapeHtml(g)}</option>`).join('');
+        sel.innerHTML = allowedGroups.map(g => `<option value="${escapeHtml(g)}" class="bg-white text-black">جروب ${escapeHtml(g)}</option>`).join('');
         if (presetVal && allowedGroups.includes(presetVal)) sel.value = presetVal;
         else if (state.selectedSection !== 'ALL' && allowedGroups.includes(getGroupFromSection(state.selectedSection))) {
           sel.value = getGroupFromSection(state.selectedSection);
@@ -6203,29 +6212,8 @@
     setupPaneResizers();
     setupAuthEvents();
     setupEvents();
-    const languageObserver = new MutationObserver(records => {
-      records.forEach(record => {
-        if (record.type === 'characterData') translateTextNode(record.target);
-        else if (record.type === 'attributes') translateElementAttributes(record.target);
-        else record.addedNodes.forEach(translateSubtree);
-      });
-    });
-    languageObserver.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['title', 'aria-label', 'placeholder', 'label']
-    });
     applyLanguage();
-languageObserver.observe(document.body, {
-  subtree: true,
-  childList: true,
-  characterData: true,
-  attributes: true,
-  attributeFilter: ['title', 'aria-label', 'placeholder', 'label']
-});
-applyTheme(false);
+    applyTheme(false);
 initFirebase();
   </script>
 </body>
