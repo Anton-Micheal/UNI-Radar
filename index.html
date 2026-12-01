@@ -88,8 +88,8 @@
     html.dark #coursesFolderGrid [data-open-course="db"] { --course-accent: #FBBF24; }
     html.dark #coursesFolderGrid [data-open-course="oop"] { --course-accent: #9D8DF1; }
     html.dark #coursesFolderGrid [data-open-course="ai"] { --course-accent: #F472B6; }
-    html.dark #coursesFolderGrid [data-open-course="net"] { --course-accent: #4ADE80; }
-    html.dark #coursesFolderGrid [data-open-course="pm"] { --course-accent: #FB923C; }
+    html.dark #coursesFolderGrid [data-open-course="net"] { --course-accent: #FB923C; }
+    html.dark #coursesFolderGrid [data-open-course="pm"] { --course-accent: #FF83D7; }
 
     html.dark #coursesFolderGrid .nb-folder-tab,
     html.dark #coursesFolderGrid .folder-course-icon {
@@ -125,8 +125,8 @@
     html.theme-cream #coursesFolderGrid [data-open-course="db"] { --course-accent: #F5C242; }
     html.theme-cream #coursesFolderGrid [data-open-course="oop"] { --course-accent: #9E8DF2; }
     html.theme-cream #coursesFolderGrid [data-open-course="ai"] { --course-accent: #F27878; }
-    html.theme-cream #coursesFolderGrid [data-open-course="net"] { --course-accent: #68C98E; }
-    html.theme-cream #coursesFolderGrid [data-open-course="pm"] { --course-accent: #F29152; }
+    html.theme-cream #coursesFolderGrid [data-open-course="net"] { --course-accent: #F29152; }
+    html.theme-cream #coursesFolderGrid [data-open-course="pm"] { --course-accent: #FF83D7; }
 
     html.theme-cream #coursesFolderGrid .nb-folder-tab,
     html.theme-cream #coursesFolderGrid .folder-course-icon {
@@ -2544,7 +2544,7 @@
       vacation:  { id: 'vacation',  label: 'الإجازة',               emoji: '🕸️', pill: '🕸️ وضع الإجازة',   bg: '#D4D4D8' }
     };
 
-    const COURSE_PALETTE = ['#00D1B2', '#FFD60A', '#A78BFA', '#FF5C8D', '#4ADE80', '#FB923C'];
+    const COURSE_PALETTE = ['#00D1B2', '#FFD60A', '#A78BFA', '#FF5C8D', '#FB923C', '#FF83D7'];
 
     const COURSE_ICONS = {
       arch: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v5M15 1v5M9 18v5M15 18v5M1 9h5M1 15h5M18 9h5M18 15h5"/></svg>`,
@@ -2572,8 +2572,8 @@
         { id: 'db',   name: 'Databases',                   arLabel: 'قواعد البيانات',    shortName: 'DB',   color: '#FFD60A', doctor: 'م. حسين' },
         { id: 'oop',  name: 'Object-Oriented Programming', arLabel: 'البرمجة الشيئية',   shortName: 'OOP',  color: '#A78BFA', doctor: 'أ.د. علاء' },
         { id: 'ai',   name: 'Artificial Intelligence',     arLabel: 'الذكاء الاصطناعي',  shortName: 'AI',   color: '#FF5C8D', doctor: 'د. بدرية' },
-        { id: 'net',  name: 'Computer Networks',           arLabel: 'شبكات الحاسب',      shortName: 'Net',  color: '#4ADE80', doctor: 'د. داليا' },
-        { id: 'pm',   name: 'Project Management',          arLabel: 'إدارة المشروعات',   shortName: 'PM',   color: '#FB923C', doctor: 'د. عمر' }
+        { id: 'net',  name: 'Computer Networks',           arLabel: 'شبكات الحاسب',      shortName: 'Net',  color: '#FB923C', doctor: 'د. داليا' },
+        { id: 'pm',   name: 'Project Management',          arLabel: 'إدارة المشروعات',   shortName: 'PM',   color: '#FF83D7', doctor: 'د. عمر' }
       ]
     };
 
@@ -3591,6 +3591,25 @@
         if (!loaded.level2) {
           loaded.level2 = DEFAULT_LEVEL_2;
           try { await setDoc(doc(state.db, 'artifacts', appId, 'public', 'data', 'levels', 'level2'), DEFAULT_LEVEL_2); } catch {}
+        }
+        const level2Courses = loaded.level2.courses;
+        if (Array.isArray(level2Courses)) {
+          const netCourse = level2Courses.find(course => course.id === 'net');
+          const pmCourse = level2Courses.find(course => course.id === 'pm');
+          const needsColorMigration = netCourse?.color === '#4ADE80' || pmCourse?.color === '#FB923C';
+          if (needsColorMigration) {
+            if (netCourse) netCourse.color = '#FB923C';
+            if (pmCourse) pmCourse.color = '#FF83D7';
+            try {
+              await setDoc(
+                doc(state.db, 'artifacts', appId, 'public', 'data', 'levels', 'level2'),
+                loaded.level2,
+                { merge: true }
+              );
+            } catch (err) {
+              console.error('Failed to migrate level 2 course colors:', err);
+            }
+          }
         }
         state.levels = loaded;
         if (!state.levels[state.currentLevelId]) state.currentLevelId = 'level2';
