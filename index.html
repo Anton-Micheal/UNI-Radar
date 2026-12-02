@@ -1500,7 +1500,17 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs font-bold text-sec">اسم المستخدم</div>
-              <div id="accountDisplayName" class="text-base font-black truncate mt-0.5">—</div>
+              <div class="flex items-center gap-2 min-w-0 mt-0.5">
+                <div id="accountDisplayName" class="text-base font-black truncate">—</div>
+                <button id="editUsernameBtn" type="button" class="nb-btn-sm px-2.5 py-1 rounded-lg bg-[#FFD60A] nb-ink text-xs font-black shrink-0">
+                  ✏️ تعديل
+                </button>
+              </div>
+              <form id="changeUsernameForm" class="hidden pt-2 flex items-center gap-2" novalidate>
+                <input id="newUsernameInput" type="text" required minlength="2" maxlength="40" placeholder="اكتب اسمك الجديد..." class="nb-input flex-1 px-3 py-1.5 text-xs sm:text-sm font-bold" />
+                <button type="submit" class="nb-btn-sm px-3 py-1.5 rounded-xl bg-[#4ADE80] nb-ink text-xs font-black shrink-0">حفظ ✅</button>
+                <button id="cancelEditUsernameBtn" type="button" class="nb-btn-sm px-2.5 py-1.5 rounded-xl bg-card text-xs font-black shrink-0">إلغاء</button>
+              </form>
               <div id="accountDisplayEmail" class="text-xs font-bold text-sec font-en truncate">—</div>
             </div>
             <button id="accountSignOutBtn" type="button" class="nb-btn-sm px-3.5 py-2 rounded-xl bg-[#FF5C8D] nb-ink text-xs font-black shrink-0">
@@ -1547,7 +1557,10 @@
         <div class="nb-card-sm p-4 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-sm font-black">👥 فريق الإدارة والصلاحيات</h4>
-            <span id="devAdminsCountBadge" class="px-2 py-0.5 rounded-lg border-2 border-nb bg-[#00D1B2] nb-ink text-[11px] font-black">0</span>
+            <div class="flex items-center gap-2">
+              <button id="devToggleAllSectionAdminsBtn" type="button" class="nb-btn-sm px-2.5 py-1 rounded-lg text-[11px] font-black"></button>
+              <span id="devAdminsCountBadge" class="px-2 py-0.5 rounded-lg border-2 border-nb bg-[#00D1B2] nb-ink text-[11px] font-black">0</span>
+            </div>
           </div>
 
           <form id="devAssignEmailForm" class="space-y-2.5 bg-muted p-3 rounded-xl border-2 border-nb">
@@ -2155,6 +2168,20 @@
         '✏️ تعديل المعيدين': '✏️ Edit TAs',
         'حفظ التعديلات ✅': 'Save changes ✅',
         'اسم المستخدم ': 'Username ',
+        '✏️ تعديل': '✏️ Edit',
+        'اكتب اسمك الجديد...': 'Enter your new username...',
+        'حفظ ✅': 'Save ✅',
+        'تم تحديث اسم المستخدم ✅': 'Username updated ✅',
+        'الاسم يجب أن يكون بين حرفين و40 حرفاً ⚠️': 'Username must be between 2 and 40 characters ⚠️',
+        '👁️ ظاهر لسكشنه': '👁️ Visible to their section',
+        '🙈 مخفي عن الجميع': '🙈 Hidden from everyone',
+        '👁️ إظهار أدمنز السكاشن: مفعّل': '👁️ Show section admins: on',
+        '🙈 إظهار أدمنز السكاشن: مخفي': '🙈 Show section admins: hidden',
+        'تم إظهار الأدمن داخل سكشنه 👁️': 'Admin is now visible in their section 👁️',
+        'تم إخفاء الأدمن عن الجميع 🙈': 'Admin is now hidden from everyone 🙈',
+        'تم تفعيل ظهور أدمنز السكاشن ✅': 'Section admins are now visible ✅',
+        'تم إخفاء أدمنز السكاشن عن الطلاب 🙈': 'Section admins are now hidden from students 🙈',
+        'تعذر تحديث ظهور الأدمن': 'Could not update admin visibility',
         'تسجيل الخروج 🚪': 'Sign out 🚪',
         'الرتبة الحالية': 'Current role',
         'رتب الصلاحيات:': 'Role permissions:',
@@ -2605,7 +2632,7 @@
       unsubscribers: [],
       appId: typeof __app_id !== 'undefined' ? __app_id : 'bua-ai-radar-nb-v2',
 
-      config: { specialThemeMode: 'auto' },
+      config: { specialThemeMode: 'auto', showSectionAdmins: true },
       levels: { level2: DEFAULT_LEVEL_2 },
       currentLevelId: 'level2',
       announcements: [],
@@ -3730,6 +3757,7 @@
         role,
         assignedSection: assignedSection || existing.assignedSection || (dirMatch?.selectedSection && dirMatch.selectedSection !== 'ALL' ? dirMatch.selectedSection : ''),
         phone: role === 'co_dev' ? '' : (phone !== undefined ? String(phone).trim() : (existing.phone || '')),
+        visibleToSection: existing.visibleToSection !== undefined ? existing.visibleToSection : true,
         updatedAt: Date.now()
       };
 
@@ -4305,6 +4333,14 @@
       });
     }
 
+    function setUsernameEditorOpen(open) {
+      const form = document.getElementById('changeUsernameForm');
+      const editBtn = document.getElementById('editUsernameBtn');
+      form.classList.toggle('hidden', !open);
+      form.classList.toggle('flex', open);
+      editBtn.classList.toggle('hidden', open);
+    }
+
     function renderHeaderAndHero() {
       const lvl = getCurrentLevel();
       document.getElementById('heroLevelPill').textContent = `${formatLevelName(lvl.name)} • ${formatTerm(lvl.term)}`;
@@ -4359,9 +4395,11 @@
       sel.value = state.selectedSection;
 
       const sectionAdminBadge = document.getElementById('sectionAdminBadge');
-      const sectionAdmins = state.selectedSection === 'ALL' ? [] : Object.values(state.roleEmails)
+      const showSectionAdmins = state.config.showSectionAdmins !== false && state.selectedSection !== 'ALL';
+      const sectionAdmins = !showSectionAdmins ? [] : Object.values(state.roleEmails)
         .filter(item => !isLordEmail(item.email))
         .filter(item => item.role === 'admin' || item.role === 'admin_plus')
+        .filter(item => item.visibleToSection !== false)
         .filter(item => item.assignedSection === state.selectedSection)
         .map(item => {
           const dirUser = Object.values(state.usersDirectory)
@@ -4369,7 +4407,7 @@
           return { ...item, resolvedName: dirUser?.username || item.name || '' };
         });
 
-      if (sectionAdmins.length === 0) {
+      if (!showSectionAdmins || sectionAdmins.length === 0) {
         sectionAdminBadge.classList.add('hidden');
         sectionAdminBadge.innerHTML = '';
       } else {
@@ -5030,6 +5068,7 @@
     function renderSettingsContent() {
       const devMode = isDevPanelUser();
       if (state.settingsTab === 'dev' && !devMode) state.settingsTab = 'staff';
+      if (state.settingsTab !== 'auth') setUsernameEditorOpen(false);
 
       const tabStaff = document.getElementById('settingsTabStaff');
       const tabAuth  = document.getElementById('settingsTabAuth');
@@ -5180,6 +5219,14 @@
 
       document.getElementById('devAdminsCountBadge').textContent = combinedStaff.length;
       const adminsEl = document.getElementById('devAdminsList');
+      const toggleAllSectionAdminsBtn = document.getElementById('devToggleAllSectionAdminsBtn');
+      const showSectionAdmins = state.config.showSectionAdmins !== false;
+      toggleAllSectionAdminsBtn.classList.toggle('bg-[#4ADE80]', showSectionAdmins);
+      toggleAllSectionAdminsBtn.classList.toggle('bg-[#FF5C8D]', !showSectionAdmins);
+      toggleAllSectionAdminsBtn.classList.add('nb-ink');
+      toggleAllSectionAdminsBtn.textContent = showSectionAdmins
+        ? t('👁️ إظهار أدمنز السكاشن: مفعّل')
+        : t('🙈 إظهار أدمنز السكاشن: مخفي');
 
       if (combinedStaff.length === 0) {
         adminsEl.innerHTML = `<div class="text-xs font-bold text-sec py-2 text-center">لا توجد حسابات مطابقة</div>`;
@@ -5228,6 +5275,10 @@
                     ${secOptions}
                   </select>
                   ${!item.isProtectedLord && (item.role === 'admin' || item.role === 'admin_plus') ? `
+                    <button type="button" data-toggle-admin-visibility="${escapeHtml(item.id)}"
+                      class="nb-btn-sm px-2 py-1 rounded-lg ${item.visibleToSection !== false ? 'bg-[#4ADE80] nb-ink' : 'bg-muted'} text-[11px] font-black">
+                      ${item.visibleToSection !== false ? t('👁️ ظاهر لسكشنه') : t('🙈 مخفي عن الجميع')}
+                    </button>
                     <input type="tel" dir="ltr" data-change-admin-phone="${escapeHtml(item.id)}"
                       value="${escapeHtml(item.phone || '')}" placeholder="واتساب 010..."
                       class="nb-input px-2 py-1 text-[11px] font-bold text-left font-en w-32" />
@@ -5901,6 +5952,45 @@
         renderSettingsContent();
       });
 
+      document.getElementById('editUsernameBtn').addEventListener('click', () => {
+        const input = document.getElementById('newUsernameInput');
+        input.value = getFixedUsername();
+        setUsernameEditorOpen(true);
+        input.focus();
+        input.select();
+      });
+      document.getElementById('cancelEditUsernameBtn').addEventListener('click', () => {
+        setUsernameEditorOpen(false);
+      });
+      document.getElementById('changeUsernameForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newUsernameInput');
+        const newName = input.value.trim();
+        if (newName.length < 2 || newName.length > 40) {
+          input.classList.remove('animate-shake');
+          void input.offsetWidth;
+          input.classList.add('animate-shake');
+          showToast('الاسم يجب أن يكون بين حرفين و40 حرفاً ⚠️', '#FF5C8D');
+          return;
+        }
+        if (!state.user) return;
+
+        state.username = newName;
+        state.usernameConfirmed = true;
+        updateProfile(state.user, { displayName: newName }).catch(() => {});
+        await saveUserPrefs();
+        await syncUsersDirectory();
+        setUsernameEditorOpen(false);
+        renderAll();
+        showToast('تم تحديث اسم المستخدم ✅');
+      });
+      document.getElementById('devToggleAllSectionAdminsBtn').addEventListener('click', async () => {
+        if (!isDevPanelUser()) return;
+        const showNext = !(state.config.showSectionAdmins !== false);
+        await saveConfig({ showSectionAdmins: !(state.config.showSectionAdmins !== false) });
+        showToast(showNext ? 'تم تفعيل ظهور أدمنز السكاشن ✅' : 'تم إخفاء أدمنز السكاشن عن الطلاب 🙈');
+      });
+
       // Staff Section & Editing
       document.getElementById('settingsStaffSection').addEventListener('change', (e) => {
         state.settingsStaffSection = e.target.value;
@@ -6128,7 +6218,7 @@
       });
 
       // Delegated Clicks
-      document.addEventListener('click', (e) => {
+      document.addEventListener('click', async (e) => {
         const utilitySwitch = e.target.closest(
           '#openSettingsBtn, #openRecapBtn, #headerRoleBadge, #toggleThemeBtn, #authThemeToggleBtn, #languageToggleBtn, #authLanguageToggleBtn, [data-toggle-hide-done], [data-close-modal]'
         );
@@ -6137,6 +6227,33 @@
         const weeklySummary = e.target.closest('details > summary');
         if (weeklySummary) {
           RadarSFX.play(weeklySummary.closest('details')?.open ? 'accordionClose' : 'accordionOpen');
+        }
+
+        const toggleAdminVisibilityBtn = e.target.closest('[data-toggle-admin-visibility]');
+        if (toggleAdminVisibilityBtn) {
+          if (!isDevPanelUser()) return;
+          const docId = toggleAdminVisibilityBtn.dataset.toggleAdminVisibility;
+          const item = state.roleEmails[docId];
+          if (!item || isLordEmail(item.email) || !['admin', 'admin_plus'].includes(item.role)) return;
+          if (!state.db || !state.user) {
+            showToast('تعذر تحديث ظهور الأدمن', '#FF5C8D');
+            return;
+          }
+          const nextVis = !(item.visibleToSection !== false);
+          try {
+            await setDoc(
+              doc(state.db, 'artifacts', state.appId, 'public', 'data', 'roleEmails', docId),
+              { visibleToSection: nextVis, updatedAt: Date.now() },
+              { merge: true }
+            );
+            state.roleEmails[docId] = { ...item, visibleToSection: nextVis };
+            showToast(nextVis ? 'تم إظهار الأدمن داخل سكشنه 👁️' : 'تم إخفاء الأدمن عن الجميع 🙈');
+            renderAll();
+          } catch (error) {
+            console.error('Admin visibility update error:', error);
+            showToast('تعذر تحديث ظهور الأدمن', '#FF5C8D');
+          }
+          return;
         }
 
         const hideDoneSwitch = e.target.closest('[data-toggle-hide-done]');
