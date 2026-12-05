@@ -2247,6 +2247,8 @@
         'إنجاز التاسك': 'Mark task complete',
         'بدون ديدلاين': 'No due date',
         'اللينك': 'Link',
+        'إخفاء الملاحظة': 'Hide note',
+        'إظهار الملاحظة': 'Show note',
         'نسخ للواتساب': 'Copy for WhatsApp',
         'تعديل': 'Edit',
         'كل التنبيهات': 'All alerts',
@@ -2623,6 +2625,16 @@
       Z4: { ai: { taName: 'م. مريم', room: '' },       arch: { taName: 'م. صفي', room: '' },      net: { taName: 'م. منار', room: '' },       db: { taName: 'م. إيمان', room: '' }, oop: { taName: 'م. ندى', room: '' },        pm: { taName: 'م. آلاء عماد', room: '' } }
     };
 
+    function loadCollapsedNoteIds() {
+      try {
+        const savedIds = JSON.parse(localStorage.getItem('radar_collapsed_notes') || '[]');
+        return Array.isArray(savedIds) ? savedIds.filter(id => typeof id === 'string') : [];
+      } catch (error) {
+        console.warn('Could not load collapsed alert notes:', error);
+        return [];
+      }
+    }
+
     // ==================== APPLICATION STATE ====================
     const state = {
       language: getInitialLanguage(),
@@ -2679,12 +2691,14 @@
 
       // Navigation & UI State
       activeView: 'home',
+      ignoreNextPopState: false,
       prevViewBeforeCal: 'home',
       prevCourseBeforeCal: null,
       selectedCourseId: null,
       courseStatusTab: 'active',
       courseItemTypeFilter: 'ALL',
       courseTagFilter: 'ALL',
+      collapsedNoteIds: new Set(loadCollapsedNoteIds()),
       searchQuery: '',
 
       // Calendar State
@@ -2704,6 +2718,14 @@
       openModals: [],
       confirmCallback: null
     };
+
+    function saveCollapsedNotes() {
+      try {
+        localStorage.setItem('radar_collapsed_notes', JSON.stringify([...state.collapsedNoteIds]));
+      } catch (error) {
+        console.warn('Could not save collapsed alert notes:', error);
+      }
+    }
 
     // ==================== 5-TIER ROLE & PERMISSION HELPERS ====================
     function normalizeEmail(email) { return (email || '').trim().toLowerCase(); }
@@ -3177,6 +3199,10 @@
     }
 
     window.addEventListener('popstate', () => {
+      if (state.ignoreNextPopState) {
+        state.ignoreNextPopState = false;
+        return;
+      }
       if (state.openModals.length > 0) {
         const topModal = state.openModals[state.openModals.length - 1];
         if (topModal === 'onboardingModal') return;
@@ -4916,7 +4942,7 @@
 
     function renderAlertCard(ann, showCoursePill = false, staggerIdx = 0, useStagger = false) {
       const c = getCourse(ann.courseId);
-      const t = getTag(ann.tag);
+      const tag = getTag(ann.tag);
       const isTask = isTaskItem(ann);
       const done = isTask && state.doneIds.includes(ann.id);
       const aud = getTargetLabel(ann);
@@ -4925,6 +4951,8 @@
       const allowEditDelete = canModifyAlert(ann);
       const diff = getDaysDiff(ann.date);
       const isExamUrgent = !done && !isPastDue(ann) && diff !== null && diff >= 0 && diff <= 2;
+      const hasNote = Boolean(ann.note && ann.note.trim());
+      const isNoteHidden = hasNote && state.collapsedNoteIds.has(ann.id);
 
       return `
         <article data-alert-card="${escapeHtml(ann.id)}" style="--stagger:${staggerIdx}"
@@ -4952,7 +4980,7 @@
                   </span>
                 ` : ''}
                 <span class="px-2 py-0.5 rounded-lg border border-nb bg-muted text-[11px] font-black">
-                  ${getTagLabel(t)} • ${isTask ? 'تاسك' : 'تنبيه'}
+                  ${getTagLabel(tag)} • ${isTask ? 'تاسك' : 'تنبيه'}
                 </span>
                 <span class="px-2 py-0.5 rounded-lg border border-nb bg-muted text-[11px] font-black">
                   ${isSpecific ? '🎯' : '👥'} ${escapeHtml(aud)}
@@ -4976,7 +5004,7 @@
               <h4 class="text-sm sm:text-base font-black">
                 <span class="strike-title ${done ? 'is-done' : ''}">${escapeHtml(ann.title)}</span>
               </h4>
-              ${ann.note ? `<p class="mt-1 text-xs sm:text-sm font-bold text-sec leading-relaxed whitespace-pre-line">${escapeHtml(ann.note)}</p>` : ''}
+              ${hasNote ? `<p data-alert-note="${escapeHtml(ann.id)}" class="mt-1 text-xs sm:text-sm font-bold text-sec leading-relaxed whitespace-pre-line ${isNoteHidden ? 'hidden' : ''}">${escapeHtml(ann.note)}</p>` : ''}
             </div>
 
             <div class="pt-2.5 border-t-2 border-nb/20 flex flex-wrap items-center justify-between gap-2">
@@ -4992,6 +5020,14 @@
               </div>
 
               <div class="flex items-center gap-1.5 mr-auto">
+                ${hasNote ? `
+                  <button type="button" data-toggle-note="${escapeHtml(ann.id)}" aria-expanded="${!isNoteHidden}"
+                    title="${t(isNoteHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة')}"
+                    class="nb-btn-sm px-2.5 py-1 rounded-xl bg-card text-xs font-black inline-flex items-center gap-1">
+                    <span>📝</span>
+                    <span data-note-toggle-label>${t(isNoteHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة')}</span>
+                  </button>
+                ` : ''}
                 <button type="button" data-copy-wa="${escapeHtml(ann.id)}" title="نسخ للواتساب"
                   class="nb-btn-sm px-2.5 py-1 rounded-xl bg-muted text-xs font-black">
                   📋 واتساب
@@ -5467,6 +5503,8 @@
       state.openModals = state.openModals.filter(m => m !== id);
       if (state.openModals.length === 0) document.body.style.overflow = '';
       if (!fromPopState && window.history.state?.radarNav === 'modal') {
+        state.ignoreNextPopState = true;
+        setTimeout(() => { state.ignoreNextPopState = false; }, 120);
         try { window.history.back(); } catch {}
       }
     }
@@ -6325,6 +6363,26 @@
         const doneBtn = e.target.closest('[data-toggle-done]');
         if (doneBtn) {
           togglePersonalDone(doneBtn.dataset.toggleDone, doneBtn);
+          return;
+        }
+
+        const noteBtn = e.target.closest('[data-toggle-note]');
+        if (noteBtn) {
+          const id = noteBtn.dataset.toggleNote;
+          const noteEl = noteBtn.closest('[data-alert-card]')?.querySelector('[data-alert-note]');
+          if (!noteEl) return;
+
+          const nextHidden = !state.collapsedNoteIds.has(id);
+          if (nextHidden) state.collapsedNoteIds.add(id);
+          else state.collapsedNoteIds.delete(id);
+          saveCollapsedNotes();
+          RadarSFX?.play?.(nextHidden ? 'accordionClose' : 'accordionOpen');
+
+          noteEl.classList.toggle('hidden', nextHidden);
+          noteBtn.setAttribute('aria-expanded', String(!nextHidden));
+          const label = t(nextHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة');
+          noteBtn.title = label;
+          noteBtn.querySelector('[data-note-toggle-label]').textContent = label;
           return;
         }
 
