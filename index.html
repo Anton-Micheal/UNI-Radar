@@ -4167,22 +4167,59 @@
     }
 
     // ==================== WHATSAPP FORMATTERS ====================
+    const RADAR_SITE_URL = 'https://uni-radar-e8a8a.firebaseapp.com';
+
+    function formatWhatsAppLines(lines) {
+      const textLines = lines.flatMap(line => String(line).split(/\r?\n/));
+      if (state.language !== 'ar') {
+        return textLines.map(line => line.replace(/\u200F/g, '')).join('\n');
+      }
+
+      return textLines.map(line => {
+        if (!line) return line;
+        const protectedColons = line.replace(/:(?!\/\/)\s+/g, ':\u200F ');
+        return '\u200F' + protectedColons;
+      }).join('\n');
+    }
+
+    function getWhatsAppFooterLines() {
+      return state.language === 'ar'
+        ? [
+            '━━━━━━━━━━━━━━',
+            `📡 *رادار الدفعة — ${formatLevelName(getCurrentLevel().name)} (BUA)*`,
+            '🔗 تابع كل التنبيهات من هنا:',
+            RADAR_SITE_URL
+          ]
+        : [
+            '━━━━━━━━━━━━━━',
+            `📡 *Cohort Radar — ${formatLevelName(getCurrentLevel().name)} (BUA)*`,
+            '🔗 View all updates here:',
+            RADAR_SITE_URL
+          ];
+    }
+
     function formatSingleAlertWA(ann) {
       const c = getCourse(ann.courseId);
       const tag = getTag(ann.tag);
       const links = getAlertLinks(ann);
       const itemLabel = isTaskItem(ann) ? t('تاسك مطلوب') : t('تنبيه للمتابعة');
       const lines = [
-        `${tag.emoji} *[${c.name}] — ${getTagLabel(tag)}*`,
-        `${isTaskItem(ann) ? '✅' : 'ℹ️'} *${itemLabel}:* ${ann.title}`,
-        `🎯 *${t('موجه لـ:')}* ${getTargetLabel(ann)}`
+        `${tag.emoji} *[${c.name} — ${getTagLabel(tag)}]*`,
+        `${isTaskItem(ann) ? '✅' : 'ℹ️'} *${itemLabel}:*\u200F ${ann.title}`,
+        '━━━━━━━━━━━━━━',
+        `🎯 *${t('موجه لـ:')}*\u200F ${getTargetLabel(ann)}`
       ];
-      if (ann.date) lines.push(`📅 *${t('الديدلاين:')}* ${formatArabicDate(ann.date)} (${ann.date})`);
-      if (ann.note) lines.push(`📝 *${t('ملاحظات:')}* ${ann.note}`);
-      links.forEach(l => lines.push(`🔗 *${l.label || t('اللينك')}:* ${safeUrl(l.url)}`));
-      if (ann.author) lines.push(`✍️ _${t('بواسطة:')} ${ann.author}_`);
-      lines.push(`\n— ${t('رادار الدفعة')} (${formatLevelName(getCurrentLevel().name)} - BUA)`);
-      return lines.join('\n');
+      if (ann.date) {
+        lines.push(`📅 *${t('الديدلاين:')}*\u200F ${formatArabicDate(ann.date)} (${ann.date}) — *${getCountdownInfo(ann.date).text}*`);
+      }
+      if (ann.note) lines.push('', `📝 *${t('ملاحظات:')}*`, ann.note);
+      if (links.length) {
+        lines.push('');
+        links.forEach(l => lines.push(`🔗 *${l.label || t('اللينك')}:*`, safeUrl(l.url)));
+      }
+      if (ann.author) lines.push('', `✍️ *${t('بواسطة:')}*\u200F ${ann.author}`);
+      lines.push('', ...getWhatsAppFooterLines());
+      return formatWhatsAppLines(lines);
     }
 
     function buildRecapText() {
@@ -4205,7 +4242,9 @@
         const singleId = document.getElementById('recapSingleSelect').value;
         const found = activePool.find(a => a.id === singleId) || state.announcements.find(a => a.id === singleId);
         document.getElementById('recapCountBadge').textContent = formatItemCount(found ? 1 : 0);
-        return found ? formatSingleAlertWA(found) : t('لا يوجد تنبيه محدد.');
+        return found
+          ? formatSingleAlertWA(found)
+          : formatWhatsAppLines([t('لا يوجد تنبيه محدد.'), '', ...getWhatsAppFooterLines()]);
       }
 
       let items = [...activePool];
@@ -4244,14 +4283,21 @@
         : `ملخص رادار الدفعة — ${formatLevelName(lvl.name)} (BUA)`;
       const out = [
         `📢 *${recapTitle}*`,
-        `🎯 *${t('النطاق:')}* ${scopeTitle}`,
-        `📌 *${t('التصفية:')}* ${subtitle} (${formatArabicDate(getLocalTodayStr())})`,
+        `🎯 *${t('النطاق:')}*\u200F ${scopeTitle}`,
+        `📌 *${t('التصفية:')}*\u200F ${subtitle} (${formatArabicDate(getLocalTodayStr())})`,
         `━━━━━━━━━━━━━━━━━━`
       ];
 
       if (items.length === 0) {
-        out.push(state.language === 'en' ? '\n🎉 No matching items right now.' : '\n🎉 مفيش عناصر مطابقة حالياً.');
-        return out.join('\n');
+        out.push(
+          '',
+          state.language === 'en' ? '🎉 No matching items right now.' : '🎉 مفيش عناصر مطابقة حالياً.',
+          '',
+          state.language === 'en' ? 'Good luck! 💪✨' : 'بالتوفيق يا شباب 💪✨',
+          '',
+          ...getWhatsAppFooterLines()
+        );
+        return formatWhatsAppLines(out);
       }
 
       const grouped = {};
@@ -4269,16 +4315,17 @@
           const tag = getTag(ann.tag);
           const aud = ann.targetType && ann.targetType !== 'all' ? ` [${getTargetLabel(ann)}]` : '';
           const itemKind = isTaskItem(ann) ? t('✅ تاسك') : t('ℹ️ تنبيه');
-          out.push(`  • ${itemKind} — ${tag.emoji} *${c.shortName}* (${getTagLabel(tag)})${aud}: ${ann.title}`);
-          if (ann.note) out.push(`     ↳ _${ann.note}_`);
-          getAlertLinks(ann).forEach(l => out.push(`     🔗 ${l.label || t('اللينك')}: ${safeUrl(l.url)}`));
+          out.push(`▪️ ${itemKind} — ${tag.emoji} *${c.shortName}* (${getTagLabel(tag)})${aud}: ${ann.title}`);
+          if (ann.note) out.push(...String(ann.note).split(/\r?\n/).map(line => `↳ ${line}`));
+          getAlertLinks(ann).forEach(l => out.push(`🔗 ${l.label || t('اللينك')}:`, safeUrl(l.url)));
         });
       });
 
       out.push(state.language === 'en'
-        ? '\n━━━━━━━━━━━━━━━━━━\nGood luck! 💪✨'
-        : '\n━━━━━━━━━━━━━━━━━━\nبالتوفيق يا شباب 💪✨');
-      return out.join('\n');
+        ? '\nGood luck! 💪✨'
+        : '\nبالتوفيق يا شباب 💪✨');
+      out.push('', ...getWhatsAppFooterLines());
+      return formatWhatsAppLines(out);
     }
 
     function formatItemCount(count) {
