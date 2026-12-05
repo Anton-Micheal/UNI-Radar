@@ -4511,15 +4511,76 @@
     }
 
     // ==================== RIGHT COLUMN: VISUAL WEEKLY BRIEFING ====================
-    function isInCurrentWeek(dateStr) {
-      if (!dateStr) return false;
-      const target = parseLocalDate(dateStr);
+    const SEMESTER_START = new Date(2026, 8, 26);
+
+    function getBriefingWeekRanges() {
       const today = parseLocalDate(getLocalTodayStr());
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - today.getDay());
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekStart.getDate() + 7);
-      return target >= weekStart && target < weekEnd;
+      const daysSinceSaturday = (today.getDay() + 1) % 7;
+      const thisWeekStart = new Date(today);
+      thisWeekStart.setDate(today.getDate() - daysSinceSaturday);
+
+      const thisWeekEnd = new Date(thisWeekStart);
+      thisWeekEnd.setDate(thisWeekStart.getDate() + 6);
+      const nextWeekStart = new Date(thisWeekStart);
+      nextWeekStart.setDate(thisWeekStart.getDate() + 7);
+      const nextWeekEnd = new Date(thisWeekStart);
+      nextWeekEnd.setDate(thisWeekStart.getDate() + 13);
+      const otherStart = new Date(thisWeekStart);
+      otherStart.setDate(thisWeekStart.getDate() + 14);
+
+      const thisWeekNum = Math.max(
+        1,
+        Math.floor(Math.round((thisWeekStart - SEMESTER_START) / 86400000) / 7) + 1
+      );
+
+      return {
+        thisWeekStart,
+        thisWeekEnd,
+        nextWeekStart,
+        nextWeekEnd,
+        otherStart,
+        thisWeekNum,
+        nextWeekNum: thisWeekNum + 1
+      };
+    }
+
+    function formatShortDM(dateObj) {
+      return `${dateObj.getDate()}-${dateObj.getMonth() + 1}`;
+    }
+
+    function getArabicAcademicWeekLabel(num) {
+      const ordinals = {
+        1: 'الأول',
+        2: 'الثاني',
+        3: 'الثالث',
+        4: 'الرابع',
+        5: 'الخامس',
+        6: 'السادس',
+        7: 'السابع',
+        8: 'الثامن',
+        9: 'التاسع',
+        10: 'العاشر',
+        11: 'الحادي عشر',
+        12: 'الثاني عشر',
+        13: 'الثالث عشر',
+        14: 'الرابع عشر',
+        15: 'الخامس عشر',
+        16: 'السادس عشر'
+      };
+      return ordinals[num] ? `الأسبوع ${ordinals[num]}` : `الأسبوع ${num}`;
+    }
+
+    function scheduleWeeklyBriefingRefresh() {
+      const now = new Date();
+      const nextSaturday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const daysUntilSaturday = (6 - now.getDay() + 7) % 7 || 7;
+      nextSaturday.setDate(nextSaturday.getDate() + daysUntilSaturday);
+      nextSaturday.setHours(0, 0, 0, 0);
+
+      setTimeout(() => {
+        renderWeeklyBriefing();
+        scheduleWeeklyBriefingRefresh();
+      }, nextSaturday.getTime() - now.getTime());
     }
 
     function renderWeeklyBriefing() {
@@ -4554,8 +4615,22 @@
       const visibleItems = combined.filter(item =>
         state.weeklyFilter === 'all' || item.itemType === state.weeklyFilter
       );
-      const thisWeekItems = visibleItems.filter(item => item.date && isInCurrentWeek(item.date));
-      const otherItems = visibleItems.filter(item => !item.date || !isInCurrentWeek(item.date));
+      const ranges = getBriefingWeekRanges();
+      const thisWeekItems = visibleItems.filter(item => {
+        if (!item.date) return false;
+        const target = parseLocalDate(item.date);
+        return target >= ranges.thisWeekStart && target <= ranges.thisWeekEnd;
+      });
+      const nextWeekItems = visibleItems.filter(item => {
+        if (!item.date) return false;
+        const target = parseLocalDate(item.date);
+        return target >= ranges.nextWeekStart && target <= ranges.nextWeekEnd;
+      });
+      const otherItems = visibleItems.filter(item => {
+        if (!item.date) return true;
+        const target = parseLocalDate(item.date);
+        return target >= ranges.otherStart;
+      });
       badge.textContent = visibleItems.length;
       if (railBadge) railBadge.textContent = combined.length;
 
@@ -4614,7 +4689,7 @@
 
       const renderSection = (title, items) => `
         <details open class="nb-card-sm p-2.5">
-          <summary class="flex items-center justify-between gap-2 cursor-pointer text-xs font-black">
+          <summary class="flex flex-wrap items-center gap-1 cursor-pointer text-xs font-black">
             <span>${title}</span>
             <span class="px-1.5 py-0.5 rounded-md border border-nb bg-muted text-[10px] font-black">${items.length}</span>
           </summary>
@@ -4624,7 +4699,22 @@
         </details>
       `;
 
-      body.innerHTML = `${renderSection(t('هذا الأسبوع'), thisWeekItems)}${renderSection(t('أخرى'), otherItems)}`;
+      const thisWeekRange = `<span dir="ltr">${formatShortDM(ranges.thisWeekStart)}</span> ${state.language === 'en' ? 'to' : 'لـ'} <span dir="ltr">${formatShortDM(ranges.thisWeekEnd)}</span>`;
+      const nextWeekRange = `<span dir="ltr">${formatShortDM(ranges.nextWeekStart)}</span> ${state.language === 'en' ? 'to' : 'لـ'} <span dir="ltr">${formatShortDM(ranges.nextWeekEnd)}</span>`;
+      const otherWeekStart = `<span dir="ltr">${formatShortDM(ranges.otherStart)}</span>`;
+      const sectionTitles = state.language === 'en'
+        ? [
+            `This Week | [ ${thisWeekRange} ] | Week <span dir="ltr">${ranges.thisWeekNum}</span>`,
+            `Next Week | [ ${nextWeekRange} ] | Week <span dir="ltr">${ranges.nextWeekNum}</span>`,
+            `Other | [ From ${otherWeekStart} ]`
+          ]
+        : [
+            `هذا الأسبوع | [ ${thisWeekRange} ] | ${getArabicAcademicWeekLabel(ranges.thisWeekNum)}`,
+            `الأسبوع القادم | [ ${nextWeekRange} ] | ${getArabicAcademicWeekLabel(ranges.nextWeekNum)}`,
+            `أخرى | [ من ${otherWeekStart} ]`
+          ];
+
+      body.innerHTML = `${renderSection(sectionTitles[0], thisWeekItems)}${renderSection(sectionTitles[1], nextWeekItems)}${renderSection(sectionTitles[2], otherItems)}`;
     }
 
     // ==================== LEFT COLUMN: PERSONAL TASKS ====================
@@ -6536,6 +6626,7 @@
     setupEvents();
     applyLanguage();
     applyTheme(false);
+    scheduleWeeklyBriefingRefresh();
 initFirebase();
   </script>
 </body>
