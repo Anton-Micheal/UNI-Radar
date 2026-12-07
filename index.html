@@ -550,6 +550,30 @@
     }
     .countdown-label--upcoming { text-decoration-color: var(--accent-teal); }
     .countdown-label--open { text-decoration-color: var(--text-secondary); }
+    html.dark .countdown-label--upcoming {
+      background-color: var(--accent-teal);
+      color: #000000 !important;
+      text-decoration: none;
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-color);
+    }
+    html.dark .countdown-label--open {
+      background-color: #9CA3AF;
+      color: #000000 !important;
+      text-decoration: none;
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-color);
+    }
+    html.dark .countdown-label--urgent {
+      background-color: var(--accent-pink);
+      color: #000000 !important;
+      text-decoration: none;
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-color);
+    }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
