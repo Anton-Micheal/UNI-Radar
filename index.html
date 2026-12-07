@@ -1607,8 +1607,8 @@
                 <select id="devAssignSectionSelect" class="nb-input w-full px-2.5 py-2 text-xs font-black cursor-pointer"></select>
               </div>
               <div class="sm:col-span-3">
-                <label class="block text-[11px] font-black mb-1">رقم واتساب (اختياري)</label>
-                <input id="devAssignPhoneInput" type="tel" dir="ltr" placeholder="010xxxxxxxx"
+                <label class="block text-[11px] font-black mb-1">واتساب (رقم أو @يوزر)</label>
+                <input id="devAssignPhoneInput" type="text" dir="ltr" placeholder="010xxxxxxxx أو @iAntonX"
                   class="nb-input w-full px-3 py-2 text-xs font-bold text-left font-en" />
               </div>
             </div>
@@ -2086,6 +2086,9 @@
         'مطور مساعد بصلاحيات لوحة المطور الكاملة.': 'Assistant developer with full developer-panel access.',
         'المالك الأساسي للنظام بأعلى سلطة وحصانة كاملة.': 'System owner with the highest authority and full protection.',
         '📋 واتساب': '📋 WhatsApp',
+        'واتساب (رقم أو @يوزر)': 'WhatsApp (phone or @username)',
+        '010xxxxxxxx أو @iAntonX': '010xxxxxxxx or @iAntonX',
+        '010... أو @user': '010... or @user',
         'بدون تاريخ': 'No date',
         'BUA AI & Data Management': 'BUA AI & Data Management',
         'اسم المادة | اسم الدكتور': 'Course name | instructor name',
@@ -2856,8 +2859,16 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     }
 
-    function formatWhatsAppUrl(rawPhone) {
-      let digits = String(rawPhone || '').replace(/\D/g, '');
+    function formatWhatsAppUrl(rawContact) {
+      const trimmed = String(rawContact || '').trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      if (trimmed.startsWith('@') || /[a-zA-Z]/.test(trimmed)) {
+        const handle = trimmed.replace(/^@+/, '').trim();
+        return handle ? 'https://wa.me/' + encodeURIComponent(handle) : '';
+      }
+
+      let digits = trimmed.replace(/\D/g, '');
       if (!digits) return '';
       if (digits.startsWith('0') && digits.length === 11) digits = '2' + digits;
       return 'https://wa.me/' + digits;
@@ -4514,11 +4525,16 @@
             <span>🔑 أدمن السكشن:</span>
             ${sectionAdmins.map(item => {
               const waUrl = formatWhatsAppUrl(item.phone);
+              const contact = String(item.phone || '').trim();
+              const isHandle = !/^https?:\/\//i.test(contact) &&
+                (contact.startsWith('@') || /[a-zA-Z]/.test(contact));
+              const handle = isHandle ? contact.replace(/^@+/, '').trim() : '';
               const adminName = `<span data-preserve-text>${escapeHtml(item.resolvedName)}</span>`;
               return waUrl
-                ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="تواصل عبر واتساب" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-nb bg-[#4ADE80] nb-ink font-black hover:-translate-y-0.5 transition">
+                ? `<a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" title="${handle ? (state.language === 'en' ? 'Opens this WhatsApp username' : 'يفتح واتساب بهذا اليوزر') : 'تواصل عبر واتساب'}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-nb bg-[#4ADE80] nb-ink font-black hover:-translate-y-0.5 transition">
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/><path d="M9 9a5 5 0 0 0 6 6l1-1-2-2-1 1a3 3 0 0 1-2-2l1-1-2-2z"/></svg>
                     ${adminName}
+                    ${handle ? `<span class="text-[10px] font-bold opacity-70" data-preserve-text>@${escapeHtml(handle)}</span>` : ''}
                   </a>`
                 : `<span class="px-2 py-0.5 rounded-lg border border-nb bg-muted font-black">${adminName}</span>`;
             }).join('')}
@@ -5476,8 +5492,8 @@
                       class="nb-btn-sm px-2 py-1 rounded-lg ${item.visibleToSection !== false ? 'bg-[#4ADE80] nb-ink' : 'bg-muted'} text-[11px] font-black">
                       ${item.visibleToSection !== false ? t('👁️ ظاهر لسكشنه') : t('🙈 مخفي عن الجميع')}
                     </button>
-                    <input type="tel" dir="ltr" data-change-admin-phone="${escapeHtml(item.id)}"
-                      value="${escapeHtml(item.phone || '')}" placeholder="واتساب 010..."
+                    <input type="text" dir="ltr" data-change-admin-phone="${escapeHtml(item.id)}"
+                      value="${escapeHtml(item.phone || '')}" placeholder="010... أو @user"
                       class="nb-input px-2 py-1 text-[11px] font-bold text-left font-en w-32" />
                   ` : ''}
                   <button type="button" data-remove-email-role="${escapeHtml(item.id)}" title="إرجاع إلى Student"
