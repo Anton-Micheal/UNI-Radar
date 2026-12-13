@@ -2274,8 +2274,10 @@
         'إنجاز التاسك': 'Mark task complete',
         'بدون ديدلاين': 'No due date',
         'اللينك': 'Link',
-        'إخفاء الملاحظة': 'Hide note',
-        'إظهار الملاحظة': 'Show note',
+        'طي': 'Collapse',
+        'فرد': 'Expand',
+        'إخفاء': 'Hide',
+        'إظهار': 'Unhide',
         'نسخ للواتساب': 'Copy for WhatsApp',
         'تعديل': 'Edit',
         'كل التنبيهات': 'All alerts',
@@ -2689,6 +2691,7 @@
       themePref: 'auto',
       selectedSection: 'ALL',
       doneIds: [],
+      hiddenAlertIds: [],
       hideDone: false,
       personalTasks: [],
       lastCreatedTaskId: null,
@@ -2706,6 +2709,7 @@
       animateCourseProgressFromZero: false,
       lastCoursePct: 0,
       busyDoneToggle: new Set(),
+      busyHideToggle: new Set(),
 
       // Dev Panel Search & Filter
       devSearchQuery: '',
@@ -2923,6 +2927,10 @@
     function isPastDue(ann) {
       if (!ann.date) return false;
       return ann.date < getLocalTodayStr();
+    }
+
+    function isArchivedForUser(ann) {
+      return isPastDue(ann) || state.hiddenAlertIds.includes(ann.id);
     }
 
     function getTargetLabel(ann) {
@@ -3724,6 +3732,7 @@
           if (['auto', 'light', 'cream', 'dark', 'special'].includes(data.themePref)) state.themePref = data.themePref;
           if (data.selectedSection) state.selectedSection = data.selectedSection;
           if (Array.isArray(data.doneIds)) state.doneIds = data.doneIds;
+          if (Array.isArray(data.hiddenAlertIds)) state.hiddenAlertIds = data.hiddenAlertIds;
           if (typeof data.hideDone === 'boolean') state.hideDone = data.hideDone;
           if (Array.isArray(data.personalTasks)) state.personalTasks = data.personalTasks.slice(0, 50);
 
@@ -3775,6 +3784,7 @@
           themePref: state.themePref,
           selectedSection: state.selectedSection,
           doneIds: state.doneIds,
+          hiddenAlertIds: state.hiddenAlertIds,
           hideDone: state.hideDone,
           personalTasks: state.personalTasks.slice(0, 50),
           adminSection: state.adminSection,
@@ -4040,7 +4050,7 @@
       // Animate live progress bar fill immediately if inside course detail!
       if (state.activeView === 'course' && state.selectedCourseId) {
         const activeTasks = state.announcements.filter(a =>
-          a.levelId === state.currentLevelId && a.courseId === state.selectedCourseId && isTaskItem(a) && !isPastDue(a) && matchesSection(a)
+          a.levelId === state.currentLevelId && a.courseId === state.selectedCourseId && isTaskItem(a) && !isArchivedForUser(a) && matchesSection(a)
         );
         const doneCount = activeTasks.filter(a => state.doneIds.includes(a.id)).length;
         const pct = activeTasks.length > 0 ? Math.round((doneCount / activeTasks.length) * 100) : 0;
@@ -4069,6 +4079,27 @@
 
       state.busyDoneToggle.delete(id);
       await saveUserPrefs();
+      renderAll();
+    }
+
+    async function togglePersonalHideAlert(id, btnEl = null) {
+      if (state.busyHideToggle.has(id)) return;
+      state.busyHideToggle.add(id);
+
+      const wasHidden = state.hiddenAlertIds.includes(id);
+      const cardEl = btnEl?.closest('[data-alert-card]');
+      if (cardEl) {
+        cardEl.classList.add('animate-slide-out');
+        await new Promise(r => setTimeout(r, 240));
+      }
+
+      state.hiddenAlertIds = wasHidden
+        ? state.hiddenAlertIds.filter(hiddenId => hiddenId !== id)
+        : [...state.hiddenAlertIds, id];
+
+      state.busyHideToggle.delete(id);
+      await saveUserPrefs();
+      showToast(wasHidden ? 'تمت استعادة التنبيه من الأرشيف ✨' : 'تم نقل التنبيه إلى الأرشيف 🗄️');
       renderAll();
     }
 
@@ -4296,7 +4327,7 @@
       document.getElementById('recapSingleWrap').classList.toggle('hidden', mode !== 'SINGLE');
 
       let activePool = state.announcements.filter(a =>
-        a.levelId === state.currentLevelId && !isPastDue(a) && matchesSection(a, secFilter)
+        a.levelId === state.currentLevelId && !isArchivedForUser(a) && matchesSection(a, secFilter)
       );
 
       if (mode === 'SINGLE') {
@@ -4637,7 +4668,7 @@
       label.textContent = state.weeklyCollapsed ? 'فرد ▾' : 'طيّ ▴';
 
       const pubItems = state.announcements
-        .filter(a => a.levelId === state.currentLevelId && !isPastDue(a) && matchesSection(a) &&
+        .filter(a => a.levelId === state.currentLevelId && !isArchivedForUser(a) && matchesSection(a) &&
           (!isTaskItem(a) || !state.doneIds.includes(a.id)))
         .map(a => ({
           kind: 'public', id: a.id, courseId: a.courseId, tag: a.tag, itemType: getItemType(a),
@@ -4869,7 +4900,7 @@
 
       grid.innerHTML = lvl.courses.map((c, idx) => {
         const allActive = state.announcements.filter(a =>
-          a.levelId === state.currentLevelId && a.courseId === c.id && !isPastDue(a) && matchesSection(a)
+          a.levelId === state.currentLevelId && a.courseId === c.id && !isArchivedForUser(a) && matchesSection(a)
         );
         const visibleActive = state.hideDone
           ? allActive.filter(a => !isTaskItem(a) || !state.doneIds.includes(a.id))
@@ -4932,8 +4963,8 @@
       const allCourseItems = state.announcements.filter(a =>
         a.levelId === state.currentLevelId && a.courseId === c.id && matchesSection(a)
       );
-      const activeItems = allCourseItems.filter(a => !isPastDue(a));
-      const archivedItems = allCourseItems.filter(a => isPastDue(a));
+      const activeItems = allCourseItems.filter(a => !isArchivedForUser(a));
+      const archivedItems = allCourseItems.filter(a => isArchivedForUser(a));
 
       const activeTasks = activeItems.filter(isTaskItem);
       const doneCount = activeTasks.filter(a => state.doneIds.includes(a.id)).length;
@@ -4991,7 +5022,9 @@
       state.lastCoursePct = pct;
 
       const visibleActive = state.hideDone ? activeItems.filter(a => !isTaskItem(a) || !state.doneIds.includes(a.id)) : activeItems;
-      const visibleArchive = state.hideDone ? archivedItems.filter(a => !isTaskItem(a) || !state.doneIds.includes(a.id)) : archivedItems;
+      const visibleArchive = state.hideDone
+        ? archivedItems.filter(a => !isTaskItem(a) || !state.doneIds.includes(a.id) || state.hiddenAlertIds.includes(a.id))
+        : archivedItems;
 
       document.getElementById('courseActiveCount').textContent = visibleActive.length;
       document.getElementById('courseArchiveCount').textContent = visibleArchive.length;
@@ -5083,6 +5116,8 @@
       const isExamUrgent = !done && !isPastDue(ann) && diff !== null && diff >= 0 && diff <= 2;
       const hasNote = Boolean(ann.note && ann.note.trim());
       const isNoteHidden = hasNote && state.collapsedNoteIds.has(ann.id);
+      const isManuallyHidden = state.hiddenAlertIds.includes(ann.id);
+      const showHideButton = !isArchivedForUser(ann) || isManuallyHidden;
 
       return `
         <article data-alert-card="${escapeHtml(ann.id)}" style="--stagger:${staggerIdx}"
@@ -5152,10 +5187,17 @@
               <div class="flex items-center gap-1.5 mr-auto">
                 ${hasNote ? `
                   <button type="button" data-toggle-note="${escapeHtml(ann.id)}" aria-expanded="${!isNoteHidden}"
-                    title="${t(isNoteHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة')}"
+                    title="${t(isNoteHidden ? 'فرد' : 'طي')}"
                     class="nb-btn-sm px-2.5 py-1 rounded-xl bg-card text-xs font-black inline-flex items-center gap-1">
                     <span>📝</span>
-                    <span data-note-toggle-label>${t(isNoteHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة')}</span>
+                    <span data-note-toggle-label>${t(isNoteHidden ? 'فرد' : 'طي')}</span>
+                  </button>
+                ` : ''}
+                ${showHideButton ? `
+                  <button type="button" data-hide-alert="${escapeHtml(ann.id)}"
+                    title="${t(isManuallyHidden ? 'إظهار' : 'إخفاء')}"
+                    class="nb-btn-sm px-2.5 py-1 rounded-xl bg-card text-xs font-black inline-flex items-center gap-1">
+                    ${isManuallyHidden ? '👁️' : '🙈'} ${t(isManuallyHidden ? 'إظهار' : 'إخفاء')}
                   </button>
                 ` : ''}
                 <button type="button" data-copy-wa="${escapeHtml(ann.id)}" title="نسخ للواتساب"
@@ -5802,7 +5844,7 @@
       document.getElementById('recapTagSelect').innerHTML = TAGS
         .map(t => `<option value="${t.id}">${t.emoji} ${getTagLabel(t)}</option>`).join('');
 
-      const activeAlerts = sortAlerts(state.announcements.filter(a => a.levelId === state.currentLevelId && !isPastDue(a)));
+      const activeAlerts = sortAlerts(state.announcements.filter(a => a.levelId === state.currentLevelId && !isArchivedForUser(a)));
       document.getElementById('recapSingleSelect').innerHTML = activeAlerts.length
         ? activeAlerts.map(a => `<option value="${escapeHtml(a.id)}">${isTaskItem(a) ? '✅ تاسك' : 'ℹ️ تنبيه'} — [${escapeHtml(getCourse(a.courseId).shortName)}] ${escapeHtml(a.title)}</option>`).join('')
         : `<option value="">لا توجد تنبيهات نشطة</option>`;
@@ -6496,6 +6538,12 @@
           return;
         }
 
+        const hideBtn = e.target.closest('[data-hide-alert]');
+        if (hideBtn) {
+          togglePersonalHideAlert(hideBtn.dataset.hideAlert, hideBtn);
+          return;
+        }
+
         const noteBtn = e.target.closest('[data-toggle-note]');
         if (noteBtn) {
           const id = noteBtn.dataset.toggleNote;
@@ -6510,7 +6558,7 @@
 
           noteEl.classList.toggle('hidden', nextHidden);
           noteBtn.setAttribute('aria-expanded', String(!nextHidden));
-          const label = t(nextHidden ? 'إظهار الملاحظة' : 'إخفاء الملاحظة');
+          const label = t(nextHidden ? 'فرد' : 'طي');
           noteBtn.title = label;
           noteBtn.querySelector('[data-note-toggle-label]').textContent = label;
           return;
